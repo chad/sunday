@@ -263,7 +263,7 @@ try {
     const previewPath = path.join(buildDir, 'preview.jpg');
     const generatePreviewScript = path.join(__dirname, 'generate-preview.js');
 
-    execSync(`node "${generatePreviewScript}" "${title}" "${previewPath}" "${selectedBgColor}"`, {
+    execSync(`node "${generatePreviewScript}" "${title}" "${outputMP3}" "${previewPath}" "${selectedBgColor}"`, {
         stdio: 'inherit'
     });
 } catch (error) {
