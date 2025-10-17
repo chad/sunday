@@ -309,41 +309,68 @@
             }
 
             draw(audioData) {
-                const alpha = 0.3 + audioData.avg * 0.5;
-                const adjustedLightness = Math.min(80, this.lightness + (audioData.avg > 0.6 ? 30 : 0));
+                // More dramatic alpha changes - quiet to loud
+                const alpha = 0.2 + audioData.avg * 0.7;  // Increased range
 
-                // High frequency particles turn red on loud passages
+                // More pronounced lightness changes
+                let adjustedLightness = this.lightness;
+                if (audioData.avg > 0.5) {
+                    adjustedLightness = Math.min(85, this.lightness + (audioData.avg - 0.5) * 80);  // Much brighter on loud
+                }
+
+                // DRAMATIC color shifts based on intensity
                 let displayHue = this.hue;
                 let displaySaturation = this.saturation;
 
-                if (this.frequencyBand === 2 && audioData.high > 0.6) {
-                    // Shift to red for high frequencies on loud tones
-                    displayHue = 0 + Math.random() * 20; // Reds
-                    displaySaturation = 60 + Math.random() * 20;
-                } else if (audioData.avg > 0.7) {
-                    // All particles can shift toward red on very loud passages
-                    const redShift = (audioData.avg - 0.7) * 3.33; // 0.7->1.0 maps to 0->1
-                    displayHue = this.hue * (1 - redShift * 0.5) + 10 * redShift;
-                    displaySaturation = this.saturation + redShift * 20;
+                if (this.frequencyBand === 2 && audioData.high > 0.5) {
+                    // High frequency particles shift to vibrant reds earlier
+                    const highShift = (audioData.high - 0.5) * 2;  // 0.5->1.0 maps to 0->1
+                    displayHue = this.hue * (1 - highShift) + (5 + Math.random() * 15) * highShift;
+                    displaySaturation = this.saturation + highShift * 40;  // Much more saturated
+                } else if (audioData.avg > 0.5) {
+                    // All particles shift colors more dramatically based on intensity
+                    const intensityShift = (audioData.avg - 0.5) * 2;  // 0.5->1.0 maps to 0->1
+
+                    // Blues/greens -> purples -> reds as it gets louder
+                    if (audioData.avg > 0.7) {
+                        // Very loud: shift to reds/oranges
+                        displayHue = this.hue * (1 - intensityShift * 0.7) + 15 * intensityShift;
+                        displaySaturation = this.saturation + intensityShift * 35;
+                    } else {
+                        // Moderately loud: shift to purples/magentas
+                        displayHue = this.hue * (1 - intensityShift * 0.3) + 280 * intensityShift * 0.3;
+                        displaySaturation = this.saturation + intensityShift * 25;
+                    }
                 }
 
-                // Draw glow (4x size)
+                // Focus effect: Larger particles become sharper and more defined on loud audio
+                const isFocused = this.size > 10 && audioData.avg > 0.5;
+                const focusAmount = isFocused ? (audioData.avg - 0.5) * 2 : 0;  // 0 to 1
+
+                // Sharper core on focused particles
+                const coreAlpha = alpha * (1.5 + focusAmount * 0.8);
+                const coreSize = this.size * (1 + focusAmount * 0.3);
+
+                // Tighter, more defined glow for focused particles
+                const glowSize = isFocused ? this.size * (3 - focusAmount * 0.8) : this.size * 4;
+
+                // Draw glow (tighter when focused)
                 const gradient = ctx.createRadialGradient(
                     this.x, this.y, 0,
-                    this.x, this.y, this.size * 4
+                    this.x, this.y, glowSize
                 );
                 gradient.addColorStop(0, `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, ${alpha})`);
-                gradient.addColorStop(1, `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, 0)`);
+                gradient.addColorStop(isFocused ? 0.6 : 1, `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, 0)`);
 
                 ctx.fillStyle = gradient;
                 ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size * 4, 0, Math.PI * 2);
+                ctx.arc(this.x, this.y, glowSize, 0, Math.PI * 2);
                 ctx.fill();
 
-                // Draw core particle
-                ctx.fillStyle = `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, ${alpha * 1.5})`;
+                // Draw core particle - larger and brighter when focused
+                ctx.fillStyle = `hsla(${displayHue}, ${displaySaturation + focusAmount * 10}%, ${adjustedLightness}%, ${coreAlpha})`;
                 ctx.beginPath();
-                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.arc(this.x, this.y, coreSize, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
