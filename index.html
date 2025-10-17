@@ -22,35 +22,6 @@
             height: 100vh;
         }
 
-        #startButton {
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            padding: 20px 40px;
-            font-size: 24px;
-            background: rgba(100, 180, 200, 0.8);
-            color: white;
-            border: none;
-            border-radius: 50px;
-            cursor: pointer;
-            font-weight: 600;
-            letter-spacing: 2px;
-            box-shadow: 0 10px 30px rgba(100, 180, 200, 0.3);
-            transition: all 0.3s ease;
-            z-index: 1000;
-        }
-
-        #startButton:hover {
-            background: rgba(100, 180, 200, 1);
-            box-shadow: 0 15px 40px rgba(100, 180, 200, 0.5);
-            transform: translate(-50%, -50%) scale(1.05);
-        }
-
-        #startButton:active {
-            transform: translate(-50%, -50%) scale(0.95);
-        }
-
         #progressBar {
             position: fixed;
             bottom: 20px;
@@ -61,13 +32,26 @@
             background: rgba(100, 180, 200, 0.15);
             border-radius: 2px;
             overflow: hidden;
-            opacity: 0;
+            opacity: 0.25;
             transition: opacity 0.5s ease;
+            animation: subtlePulse 3s ease-in-out infinite;
+        }
+
+        @keyframes subtlePulse {
+            0%, 100% {
+                opacity: 0.25;
+                box-shadow: 0 0 5px rgba(100, 180, 200, 0.2);
+            }
+            50% {
+                opacity: 0.4;
+                box-shadow: 0 0 15px rgba(100, 180, 200, 0.4);
+            }
         }
 
         #progressBar:hover {
             opacity: 1 !important;
             height: 3px;
+            animation: none;
         }
 
         #progressFill {
@@ -86,7 +70,6 @@
     </style>
 </head>
 <body>
-    <button id="startButton">START</button>
     <canvas id="canvas"></canvas>
     <audio id="audio" src="sunday.mp3" loop></audio>
     <div id="progressBar">
@@ -97,7 +80,6 @@
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const audio = document.getElementById('audio');
-        const startButton = document.getElementById('startButton');
         const progressBar = document.getElementById('progressBar');
         const progressFill = document.getElementById('progressFill');
 
@@ -172,6 +154,7 @@
         class Particle {
             constructor() {
                 this.x = Math.random() * canvas.width;
+                this.baseX = this.x;
                 this.y = Math.random() * canvas.height;
                 this.baseY = this.y;
                 this.vx = (Math.random() - 0.5) * 0.5;
@@ -227,26 +210,25 @@
                 // Update phase for sine wave motion - faster with audio
                 this.phase += this.speed * (1 + audioData.avg * 2);
 
-                // EXTREME audio influence on vertical motion - tripled from 100 to 300
+                // EXTREME audio influence on motion - tripled from 100 to 300
                 const audioInfluence = bandIntensity * 300;
 
-                // Graceful sine-wave floating with EXTREME audio response
-                this.y = this.baseY + Math.sin(this.phase) * (20 + audioInfluence);
+                // Graceful sine-wave floating with EXTREME audio response (both X and Y)
+                this.x = this.baseX + Math.sin(this.phase) * (15 + audioInfluence * 0.5);
+                this.y = this.baseY + Math.cos(this.phase * 0.7) * (15 + audioInfluence);
 
-                // Horizontal drift with audio influence - doubled
-                this.x += this.vx + Math.sin(this.phase * 0.5) * 0.3 + bandIntensity * 1.5;
+                // Audio-influenced drift for base position - reduced to prevent bunching
+                this.baseX += this.vx + (audioData.avg - 0.5) * 0.3;
+                this.baseY += this.vy + (audioData.avg - 0.5) * 0.3;
 
-                // Audio-influenced vertical bounce - tripled sensitivity
-                this.baseY += this.vy + (audioData.avg - 0.5) * 2.4;
-
-                // Gentle bounce at canvas edges
-                if (this.x < 0 || this.x > canvas.width) {
+                // Gentle bounce at canvas edges with pull back to center
+                if (this.baseX < 50 || this.baseX > canvas.width - 50) {
                     this.vx *= -0.8;
-                    this.x = Math.max(0, Math.min(canvas.width, this.x));
+                    this.baseX = Math.max(50, Math.min(canvas.width - 50, this.baseX));
                 }
-                if (this.baseY < 0 || this.baseY > canvas.height) {
+                if (this.baseY < 50 || this.baseY > canvas.height - 50) {
                     this.vy *= -0.8;
-                    this.baseY = Math.max(0, Math.min(canvas.height, this.baseY));
+                    this.baseY = Math.max(50, Math.min(canvas.height - 50, this.baseY));
                 }
 
                 // Update size based on audio - EXTREME reaction (tripled from 6 to 18)
@@ -264,13 +246,28 @@
                 const alpha = 0.3 + audioData.avg * 0.5;
                 const adjustedLightness = Math.min(80, this.lightness + (audioData.avg > 0.6 ? 30 : 0));
 
+                // High frequency particles turn red on loud passages
+                let displayHue = this.hue;
+                let displaySaturation = this.saturation;
+
+                if (this.frequencyBand === 2 && audioData.high > 0.6) {
+                    // Shift to red for high frequencies on loud tones
+                    displayHue = 0 + Math.random() * 20; // Reds
+                    displaySaturation = 60 + Math.random() * 20;
+                } else if (audioData.avg > 0.7) {
+                    // All particles can shift toward red on very loud passages
+                    const redShift = (audioData.avg - 0.7) * 3.33; // 0.7->1.0 maps to 0->1
+                    displayHue = this.hue * (1 - redShift * 0.5) + 10 * redShift;
+                    displaySaturation = this.saturation + redShift * 20;
+                }
+
                 // Draw glow (4x size)
                 const gradient = ctx.createRadialGradient(
                     this.x, this.y, 0,
                     this.x, this.y, this.size * 4
                 );
-                gradient.addColorStop(0, `hsla(${this.hue}, ${this.saturation}%, ${adjustedLightness}%, ${alpha})`);
-                gradient.addColorStop(1, `hsla(${this.hue}, ${this.saturation}%, ${adjustedLightness}%, 0)`);
+                gradient.addColorStop(0, `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, ${alpha})`);
+                gradient.addColorStop(1, `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, 0)`);
 
                 ctx.fillStyle = gradient;
                 ctx.beginPath();
@@ -278,7 +275,7 @@
                 ctx.fill();
 
                 // Draw core particle
-                ctx.fillStyle = `hsla(${this.hue}, ${this.saturation}%, ${adjustedLightness}%, ${alpha * 1.5})`;
+                ctx.fillStyle = `hsla(${displayHue}, ${displaySaturation}%, ${adjustedLightness}%, ${alpha * 1.5})`;
                 ctx.beginPath();
                 ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
                 ctx.fill();
@@ -421,9 +418,15 @@
                 const progress = (audio.currentTime / audio.duration) * 100;
                 progressFill.style.width = progress + '%';
 
-                // Subtle fade in/out based on mouse position
+                // Keep subtle pulsing, increase opacity on hover
                 const mouseNearBottom = mouseY > canvas.height - 100;
-                progressBar.style.opacity = mouseNearBottom ? '0.6' : '0.15';
+                if (mouseNearBottom) {
+                    progressBar.style.opacity = '0.6';
+                    progressBar.style.animation = 'none';
+                } else {
+                    progressBar.style.opacity = '';
+                    progressBar.style.animation = '';
+                }
             }
         }
 
@@ -457,8 +460,13 @@
             mouseInfluence *= 0.95;
         }
 
-        // Start button handler
-        startButton.addEventListener('click', async () => {
+        // Auto-start on user interaction
+        let started = false;
+
+        async function startVisualization() {
+            if (started) return;
+            started = true;
+
             setupAudio();
             initParticles();
 
@@ -467,10 +475,22 @@
                 await audioContext.resume();
             }
 
-            await audio.play();
-            startButton.style.display = 'none';
-            animate();
+            try {
+                await audio.play();
+                animate();
+            } catch (error) {
+                console.log('Auto-play blocked, waiting for user interaction');
+            }
+        }
+
+        // Try to start immediately, fall back to click/key if blocked
+        window.addEventListener('load', () => {
+            startVisualization();
         });
+
+        // Fallback: start on any user interaction
+        document.addEventListener('click', startVisualization, { once: true });
+        document.addEventListener('keydown', startVisualization, { once: true });
     </script>
 </body>
 </html>
