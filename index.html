@@ -50,22 +50,87 @@
         #startButton:active {
             transform: translate(-50%, -50%) scale(0.95);
         }
+
+        #progressBar {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 300px;
+            height: 2px;
+            background: rgba(100, 180, 200, 0.15);
+            border-radius: 2px;
+            overflow: hidden;
+            opacity: 0;
+            transition: opacity 0.5s ease;
+        }
+
+        #progressBar:hover {
+            opacity: 1 !important;
+            height: 3px;
+        }
+
+        #progressFill {
+            height: 100%;
+            background: linear-gradient(90deg,
+                hsla(180, 60%, 60%, 0.6),
+                hsla(200, 60%, 60%, 0.8));
+            width: 0%;
+            transition: width 0.1s linear;
+            box-shadow: 0 0 10px rgba(100, 180, 200, 0.4);
+        }
+
+        canvas {
+            cursor: none;
+        }
     </style>
 </head>
 <body>
     <button id="startButton">START</button>
     <canvas id="canvas"></canvas>
     <audio id="audio" src="sunday.mp3" loop></audio>
+    <div id="progressBar">
+        <div id="progressFill"></div>
+    </div>
 
     <script>
         const canvas = document.getElementById('canvas');
         const ctx = canvas.getContext('2d');
         const audio = document.getElementById('audio');
         const startButton = document.getElementById('startButton');
+        const progressBar = document.getElementById('progressBar');
+        const progressFill = document.getElementById('progressFill');
+
+        // Mouse tracking
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+        let mouseInfluence = 0;
+
+        // Click effects
+        let clickWaves = [];
 
         // Setup canvas size
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
+
+        // Mouse move handler
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            mouseInfluence = 1;
+        });
+
+        // Click handler
+        canvas.addEventListener('click', (e) => {
+            clickWaves.push({
+                x: e.clientX,
+                y: e.clientY,
+                radius: 0,
+                maxRadius: 300 + Math.random() * 200,
+                alpha: 1,
+                speed: 3 + Math.random() * 2
+            });
+        });
 
         // Resize handler
         window.addEventListener('resize', () => {
@@ -83,8 +148,10 @@
             try {
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 analyser = audioContext.createAnalyser();
-                analyser.fftSize = 256;
-                analyser.smoothingTimeConstant = 0.8;
+                analyser.fftSize = 512;
+                analyser.smoothingTimeConstant = 0.75;
+                analyser.minDecibels = -90;
+                analyser.maxDecibels = -10;
 
                 // Only create source once
                 if (!audioSetupComplete) {
@@ -130,56 +197,66 @@
                 this.frequencyBand = Math.floor(Math.random() * 3);
             }
 
-            update(audioData) {
+            update(audioData, mouseX, mouseY) {
                 // Get frequency data for this particle's band
                 let bandIntensity = 0;
                 if (this.frequencyBand === 0) {
-                    // Low frequencies (bass) - indices 0-8
-                    for (let i = 0; i < 8; i++) {
-                        bandIntensity += audioData.low;
-                    }
-                    bandIntensity /= 8;
+                    bandIntensity = audioData.low;
                 } else if (this.frequencyBand === 1) {
-                    // Mid frequencies - indices 8-32
                     bandIntensity = audioData.mid;
                 } else {
-                    // High frequencies - indices 32-64
                     bandIntensity = audioData.high;
                 }
 
-                // Update phase for sine wave motion
-                this.phase += this.speed;
+                // Mouse attraction
+                const dx = mouseX - this.x;
+                const dy = mouseY - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+                const mouseForce = Math.min(200, distance);
+                const attractionStrength = (1 - mouseForce / 200) * 0.8;
 
-                // Audio influence on vertical motion
-                const audioInfluence = bandIntensity * 50;
+                if (distance > 0) {
+                    this.vx += (dx / distance) * attractionStrength * (0.5 + audioData.avg * 0.5);
+                    this.vy += (dy / distance) * attractionStrength * (0.5 + audioData.avg * 0.5);
+                }
 
-                // Graceful sine-wave floating
+                // Apply friction
+                this.vx *= 0.95;
+                this.vy *= 0.95;
+
+                // Update phase for sine wave motion - faster with audio
+                this.phase += this.speed * (1 + audioData.avg * 2);
+
+                // EXTREME audio influence on vertical motion - tripled from 100 to 300
+                const audioInfluence = bandIntensity * 300;
+
+                // Graceful sine-wave floating with EXTREME audio response
                 this.y = this.baseY + Math.sin(this.phase) * (20 + audioInfluence);
 
-                // Horizontal drift with subtle oscillation
-                this.x += this.vx + Math.sin(this.phase * 0.5) * 0.2;
+                // Horizontal drift with audio influence - doubled
+                this.x += this.vx + Math.sin(this.phase * 0.5) * 0.3 + bandIntensity * 1.5;
 
-                // Audio-influenced vertical bounce
-                this.baseY += this.vy + (audioData.avg - 0.5) * 0.3;
+                // Audio-influenced vertical bounce - tripled sensitivity
+                this.baseY += this.vy + (audioData.avg - 0.5) * 2.4;
 
                 // Gentle bounce at canvas edges
                 if (this.x < 0 || this.x > canvas.width) {
-                    this.vx *= -1;
+                    this.vx *= -0.8;
                     this.x = Math.max(0, Math.min(canvas.width, this.x));
                 }
                 if (this.baseY < 0 || this.baseY > canvas.height) {
-                    this.vy *= -1;
+                    this.vy *= -0.8;
                     this.baseY = Math.max(0, Math.min(canvas.height, this.baseY));
                 }
 
-                // Update size based on audio
-                this.size = this.baseSize + bandIntensity * 3;
+                // Update size based on audio - EXTREME reaction (tripled from 6 to 18)
+                this.size = this.baseSize + bandIntensity * 18;
 
-                // Update brightness
-                if (audioData.avg > 0.6) {
-                    this.brightness = 1.3; // Burst on peaks
+                // Update brightness with EXTREME dramatic changes
+                if (audioData.avg > 0.3) {
+                    this.brightness = 2.0; // Massive burst on peaks
                 } else {
-                    this.brightness = 0.8 + audioData.avg * 0.5;
+                    this.brightness = 0.6 + audioData.avg * 1.2;
                 }
             }
 
@@ -220,43 +297,59 @@
 
         // Get audio data
         function getAudioData() {
+            if (!analyser || !dataArray) {
+                return { low: 0, mid: 0, high: 0, avg: 0 };
+            }
+
             analyser.getByteFrequencyData(dataArray);
 
-            // Calculate band averages
+            // Calculate band averages with amplification
             let low = 0, mid = 0, high = 0;
+            const bufferLength = dataArray.length;
 
-            // Low: 0-8
-            for (let i = 0; i < 8; i++) {
+            // Low frequencies (bass) - first 10% of spectrum
+            const lowEnd = Math.floor(bufferLength * 0.1);
+            for (let i = 0; i < lowEnd; i++) {
                 low += dataArray[i];
             }
-            low = (low / 8) / 255;
+            low = (low / lowEnd) / 255;
 
-            // Mid: 8-32
-            for (let i = 8; i < 32; i++) {
+            // Mid frequencies - 10% to 40% of spectrum
+            const midStart = lowEnd;
+            const midEnd = Math.floor(bufferLength * 0.4);
+            for (let i = midStart; i < midEnd; i++) {
                 mid += dataArray[i];
             }
-            mid = (mid / 24) / 255;
+            mid = (mid / (midEnd - midStart)) / 255;
 
-            // High: 32-64
-            for (let i = 32; i < 64; i++) {
+            // High frequencies - 40% to 70% of spectrum
+            const highStart = midEnd;
+            const highEnd = Math.floor(bufferLength * 0.7);
+            for (let i = highStart; i < highEnd; i++) {
                 high += dataArray[i];
             }
-            high = (high / 32) / 255;
+            high = (high / (highEnd - highStart)) / 255;
 
-            // Overall average
+            // Overall average using more of the spectrum
             let sum = 0;
-            for (let i = 0; i < 64; i++) {
+            for (let i = 0; i < highEnd; i++) {
                 sum += dataArray[i];
             }
-            const avg = (sum / 64) / 255;
+            const avg = (sum / highEnd) / 255;
 
-            return { low, mid, high, avg };
+            // EXTREME amplification for dramatic visual effect (4x-5x)
+            return {
+                low: Math.min(1, low * 4.5),
+                mid: Math.min(1, mid * 4.5),
+                high: Math.min(1, high * 4.5),
+                avg: Math.min(1, avg * 4.0)
+            };
         }
 
         // Draw connecting lines
         function drawConnections(audioData) {
-            const maxDistance = 100 + audioData.avg * 50; // 100-150px based on audio
-            const lineAlpha = 0.1 + audioData.avg * 0.2;
+            const maxDistance = 100 + audioData.avg * 100; // Increased range
+            const lineAlpha = 0.15 + audioData.avg * 0.3; // More visible
 
             for (let i = 0; i < particles.length; i++) {
                 for (let j = i + 1; j < particles.length; j++) {
@@ -267,13 +360,70 @@
                     if (distance < maxDistance) {
                         const opacity = (1 - distance / maxDistance) * lineAlpha;
                         ctx.strokeStyle = `hsla(180, 60%, 60%, ${opacity})`;
-                        ctx.lineWidth = 1;
+                        ctx.lineWidth = 1 + audioData.avg * 2;
                         ctx.beginPath();
                         ctx.moveTo(particles[i].x, particles[i].y);
                         ctx.lineTo(particles[j].x, particles[j].y);
                         ctx.stroke();
                     }
                 }
+            }
+        }
+
+        // Draw and update click waves
+        function updateClickWaves(audioData) {
+            for (let i = clickWaves.length - 1; i >= 0; i--) {
+                const wave = clickWaves[i];
+
+                // Update wave
+                wave.radius += wave.speed * (1 + audioData.avg * 3);
+                wave.alpha -= 0.01;
+
+                // Draw wave
+                if (wave.alpha > 0) {
+                    ctx.strokeStyle = `hsla(180, 70%, 70%, ${wave.alpha * 0.6})`;
+                    ctx.lineWidth = 3 + audioData.avg * 5;
+                    ctx.beginPath();
+                    ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Inner glow
+                    ctx.strokeStyle = `hsla(200, 80%, 80%, ${wave.alpha * 0.3})`;
+                    ctx.lineWidth = 8;
+                    ctx.beginPath();
+                    ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Push particles away from wave
+                    particles.forEach(particle => {
+                        const dx = particle.x - wave.x;
+                        const dy = particle.baseY - wave.y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+
+                        if (Math.abs(dist - wave.radius) < 50) {
+                            const force = (50 - Math.abs(dist - wave.radius)) / 50;
+                            particle.vx += (dx / dist) * force * 2 * (1 + audioData.avg);
+                            particle.vy += (dy / dist) * force * 2 * (1 + audioData.avg);
+                        }
+                    });
+                }
+
+                // Remove dead waves
+                if (wave.alpha <= 0 || wave.radius > wave.maxRadius) {
+                    clickWaves.splice(i, 1);
+                }
+            }
+        }
+
+        // Update progress bar
+        function updateProgress() {
+            if (audio.duration) {
+                const progress = (audio.currentTime / audio.duration) * 100;
+                progressFill.style.width = progress + '%';
+
+                // Subtle fade in/out based on mouse position
+                const mouseNearBottom = mouseY > canvas.height - 100;
+                progressBar.style.opacity = mouseNearBottom ? '0.6' : '0.15';
             }
         }
 
@@ -288,21 +438,36 @@
             // Get audio data
             const audioData = getAudioData();
 
+            // Update progress bar
+            updateProgress();
+
+            // Draw and update click waves
+            updateClickWaves(audioData);
+
             // Draw connections
             drawConnections(audioData);
 
-            // Update and draw particles
+            // Update and draw particles with mouse position
             particles.forEach(particle => {
-                particle.update(audioData);
+                particle.update(audioData, mouseX, mouseY);
                 particle.draw(audioData);
             });
+
+            // Decay mouse influence
+            mouseInfluence *= 0.95;
         }
 
         // Start button handler
-        startButton.addEventListener('click', () => {
+        startButton.addEventListener('click', async () => {
             setupAudio();
             initParticles();
-            audio.play();
+
+            // Resume audio context if suspended
+            if (audioContext && audioContext.state === 'suspended') {
+                await audioContext.resume();
+            }
+
+            await audio.play();
             startButton.style.display = 'none';
             animate();
         });
