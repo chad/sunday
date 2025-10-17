@@ -1714,7 +1714,7 @@
             // Hide overlay
             clickOverlay.classList.add('hidden');
 
-            // Fade out sunday text and all instructions
+            // Fade out sunday text and all instructions (longer delay for mobile)
             setTimeout(() => {
                 sundayText.classList.add('fadeOut');
                 instructions.forEach(inst => inst.classList.add('fadeOut'));
@@ -1723,8 +1723,8 @@
                 setTimeout(() => {
                     sundayText.classList.remove('fadeOut');
                     sundayLetters.forEach(letter => letter.style.opacity = '0');
-                }, 2000);
-            }, 500);
+                }, 4000);  // Increased from 2s to 4s
+            }, 2000);  // Increased from 500ms to 2s
 
             setupAudio();
             initParticles();
