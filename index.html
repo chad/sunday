@@ -166,15 +166,16 @@
             mouseInfluence = 1;
         });
 
-        // Click handler - slower, more rippling waves
+        // Click handler - very slow rippling waves
         canvas.addEventListener('click', (e) => {
             clickWaves.push({
                 x: e.clientX,
                 y: e.clientY,
                 radius: 0,
-                maxRadius: 400 + Math.random() * 300,
+                maxRadius: 500 + Math.random() * 300,
                 alpha: 1,
-                speed: 1.2 + Math.random() * 0.8  // Much slower: 1.2-2.0 vs 3-5
+                speed: 0.6 + Math.random() * 0.4,  // Even slower: 0.6-1.0
+                age: 0  // Track wave age for ebb effect
             });
         });
 
@@ -437,9 +438,10 @@
             for (let i = clickWaves.length - 1; i >= 0; i--) {
                 const wave = clickWaves[i];
 
-                // Update wave - slower expansion with less audio influence
-                wave.radius += wave.speed * (1 + audioData.avg * 0.5);
-                wave.alpha -= 0.006;  // Slower fade (was 0.01)
+                // Update wave - even slower expansion
+                wave.radius += wave.speed * (1 + audioData.avg * 0.3);
+                wave.alpha -= 0.004;  // Even slower fade
+                wave.age += 1;  // Increment age
 
                 // Draw wave
                 if (wave.alpha > 0) {
@@ -457,18 +459,36 @@
                     ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                     ctx.stroke();
 
-                    // ATTRACT particles toward the wave (rippling effect)
+                    // REPEL then ebb back effect
                     particles.forEach(particle => {
-                        const dx = wave.x - particle.baseX;  // Reversed direction
-                        const dy = wave.y - particle.baseY;  // Reversed direction
+                        const dx = particle.baseX - wave.x;  // Direction away from wave center
+                        const dy = particle.baseY - wave.y;
                         const dist = Math.sqrt(dx * dx + dy * dy);
 
-                        // Wider, gentler attraction band
-                        if (Math.abs(dist - wave.radius) < 80) {
-                            const force = (80 - Math.abs(dist - wave.radius)) / 80;
-                            // Gentle pull toward the wave ring
-                            particle.vx += (dx / dist) * force * 0.4 * (0.5 + audioData.avg * 0.5);
-                            particle.vy += (dy / dist) * force * 0.4 * (0.5 + audioData.avg * 0.5);
+                        // Wider interaction band
+                        if (Math.abs(dist - wave.radius) < 100) {
+                            const proximity = (100 - Math.abs(dist - wave.radius)) / 100;
+
+                            // Phase 1: Strong repel for first 60 frames (1 second at 60fps)
+                            // Phase 2: Gentle pull back after that
+                            let forceDirection = 1; // 1 = repel, -1 = attract
+                            let forceMagnitude = 0;
+
+                            if (wave.age < 60) {
+                                // Initial repel phase - push particles away
+                                forceDirection = 1;
+                                forceMagnitude = proximity * 1.2;  // Strong push
+                            } else {
+                                // Ebb back phase - gentle pull toward original position
+                                forceDirection = -1;
+                                const ebbProgress = Math.min((wave.age - 60) / 120, 1);  // 0 to 1 over 2 seconds
+                                forceMagnitude = proximity * 0.3 * ebbProgress;  // Gentle pull that fades in
+                            }
+
+                            if (dist > 0) {
+                                particle.vx += (dx / dist) * forceDirection * forceMagnitude;
+                                particle.vy += (dy / dist) * forceDirection * forceMagnitude;
+                            }
                         }
                     });
                 }
