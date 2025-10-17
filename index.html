@@ -274,8 +274,8 @@
             try {
                 audioContext = new (window.AudioContext || window.webkitAudioContext)();
                 analyser = audioContext.createAnalyser();
-                analyser.fftSize = 512;
-                analyser.smoothingTimeConstant = 0.75;
+                analyser.fftSize = 1024;  // Increased for more detail
+                analyser.smoothingTimeConstant = 0.5;  // Less smoothing = more reactive
                 analyser.minDecibels = -90;
                 analyser.maxDecibels = -10;
 
@@ -351,16 +351,16 @@
                 this.vx *= 0.95;
                 this.vy *= 0.95;
 
-                // Update phase for sine wave motion - faster with audio
-                this.phase += this.speed * (1 + audioData.avg * 2);
+                // Update phase for sine wave motion - HYPER-REACTIVE to audio
+                this.phase += this.speed * (1 + audioData.avg * 5);  // 5x instead of 2x
 
-                // EXTREME audio influence on motion - tripled from 100 to 300
-                const audioInfluence = bandIntensity * 300;
+                // HYPER-REACTIVE audio influence - 6x increase from 300 to 600
+                const audioInfluence = bandIntensity * 600;
 
-                // Graceful sine-wave floating with EXTREME audio response (both X and Y)
+                // Graceful sine-wave floating with HYPER-REACTIVE audio response
                 // Using different phase offsets to prevent directional bias
-                this.x = this.baseX + Math.sin(this.phase) * (15 + audioInfluence * 0.5);
-                this.y = this.baseY + Math.sin(this.phase * 0.83 + Math.PI / 3) * (15 + audioInfluence);
+                this.x = this.baseX + Math.sin(this.phase) * (10 + audioInfluence * 0.8);  // Increased multiplier
+                this.y = this.baseY + Math.sin(this.phase * 0.83 + Math.PI / 3) * (10 + audioInfluence * 1.2);  // Even more Y motion
 
                 // Audio-influenced drift for base position - NO vertical bias
                 this.baseX += this.vx;
@@ -376,25 +376,25 @@
                     this.baseY = Math.max(50, Math.min(canvas.height - 50, this.baseY));
                 }
 
-                // Update size based on audio - EXTREME reaction (tripled from 6 to 18)
-                this.size = this.baseSize + bandIntensity * 18;
+                // Update size based on audio - HYPER-REACTIVE (doubled from 18 to 36)
+                this.size = this.baseSize + bandIntensity * 36;
 
-                // Update brightness with EXTREME dramatic changes
-                if (audioData.avg > 0.3) {
-                    this.brightness = 2.0; // Massive burst on peaks
+                // Update brightness with HYPER-REACTIVE dramatic changes
+                if (audioData.avg > 0.2) {  // React earlier at 0.2 instead of 0.3
+                    this.brightness = 2.5 + audioData.avg * 1.5; // Even bigger bursts
                 } else {
-                    this.brightness = 0.6 + audioData.avg * 1.2;
+                    this.brightness = 0.4 + audioData.avg * 2.0;  // Wider range
                 }
             }
 
             draw(audioData) {
-                // More dramatic alpha changes - quiet to loud
-                const alpha = 0.2 + audioData.avg * 0.7;  // Increased range
+                // HYPER-REACTIVE alpha changes - wider range
+                const alpha = 0.1 + audioData.avg * 0.9;  // 0.1 to 1.0 range
 
-                // More pronounced lightness changes
+                // HYPER-REACTIVE lightness changes - react earlier and stronger
                 let adjustedLightness = this.lightness;
-                if (audioData.avg > 0.5) {
-                    adjustedLightness = Math.min(85, this.lightness + (audioData.avg - 0.5) * 80);  // Much brighter on loud
+                if (audioData.avg > 0.3) {  // React earlier
+                    adjustedLightness = Math.min(95, this.lightness + (audioData.avg - 0.3) * 120);  // Much bigger shift
                 }
 
                 // DRAMATIC color shifts based on intensity
@@ -506,19 +506,19 @@
             }
             const avg = (sum / highEnd) / 255;
 
-            // EXTREME amplification for dramatic visual effect (4x-5x)
+            // HYPER-REACTIVE amplification - doubled for immediate, visceral response
             return {
-                low: Math.min(1, low * 4.5),
-                mid: Math.min(1, mid * 4.5),
-                high: Math.min(1, high * 4.5),
-                avg: Math.min(1, avg * 4.0)
+                low: Math.min(1, low * 8.0),   // Doubled from 4.5
+                mid: Math.min(1, mid * 8.0),   // Doubled from 4.5
+                high: Math.min(1, high * 9.0), // Extra boost for highs
+                avg: Math.min(1, avg * 7.0)    // Doubled from 4.0
             };
         }
 
-        // Draw connecting lines
+        // Draw connecting lines - HYPER-REACTIVE to audio
         function drawConnections(audioData) {
-            const maxDistance = 100 + audioData.avg * 100; // Increased range
-            const lineAlpha = 0.15 + audioData.avg * 0.3; // More visible
+            const maxDistance = 80 + audioData.avg * 180; // Wider range: 80-260
+            const lineAlpha = 0.05 + audioData.avg * 0.6; // Much more dramatic: 0.05-0.65
 
             for (let i = 0; i < particles.length; i++) {
                 for (let j = i + 1; j < particles.length; j++) {
@@ -528,8 +528,10 @@
 
                     if (distance < maxDistance) {
                         const opacity = (1 - distance / maxDistance) * lineAlpha;
-                        ctx.strokeStyle = `hsla(180, 60%, 60%, ${opacity})`;
-                        ctx.lineWidth = 1 + audioData.avg * 2;
+                        // Color shifts with audio - cyan to purple to red
+                        const hue = audioData.avg > 0.5 ? 180 - (audioData.avg - 0.5) * 400 : 180;
+                        ctx.strokeStyle = `hsla(${hue}, 60%, 60%, ${opacity})`;
+                        ctx.lineWidth = 0.5 + audioData.avg * 4;  // Thicker lines on loud
                         ctx.beginPath();
                         ctx.moveTo(particles[i].x, particles[i].y);
                         ctx.lineTo(particles[j].x, particles[j].y);
@@ -544,39 +546,41 @@
             for (let i = clickWaves.length - 1; i >= 0; i--) {
                 const wave = clickWaves[i];
 
-                // Update wave - even slower expansion
-                wave.radius += wave.speed * (1 + audioData.avg * 0.3);
-                wave.alpha -= 0.004;  // Even slower fade
+                // Update wave - HYPER-REACTIVE expansion speed
+                wave.radius += wave.speed * (1 + audioData.avg * 1.0);  // 3x more reactive
+                wave.alpha -= 0.003 - audioData.avg * 0.001;  // Fade slower on quiet, faster on loud
                 wave.age += 1;  // Increment age
 
                 // Draw wave
                 if (wave.alpha > 0) {
                     // Different visual style for void waves (destructive) vs additive waves
                     if (wave.isVoid) {
-                        // Void wave: darker, reddish, ominous
-                        ctx.strokeStyle = `hsla(0, 60%, 40%, ${wave.alpha * 0.5})`;
-                        ctx.lineWidth = 3 + audioData.avg * 2;
+                        // Void wave: darker, reddish, ominous - HYPER-REACTIVE
+                        const voidAlpha = wave.alpha * (0.3 + audioData.avg * 0.5);
+                        ctx.strokeStyle = `hsla(0, 60%, 40%, ${voidAlpha})`;
+                        ctx.lineWidth = 3 + audioData.avg * 5;  // Much thicker on loud
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
 
-                        // Dark inner glow
-                        ctx.strokeStyle = `hsla(340, 70%, 35%, ${wave.alpha * 0.3})`;
-                        ctx.lineWidth = 7;
+                        // Dark inner glow - HYPER-REACTIVE
+                        ctx.strokeStyle = `hsla(340, 70%, 35%, ${voidAlpha * 0.6})`;
+                        ctx.lineWidth = 7 + audioData.avg * 8;  // Much thicker
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
                     } else {
-                        // Additive wave: softer, more ethereal cyan/blue
-                        ctx.strokeStyle = `hsla(180, 60%, 65%, ${wave.alpha * 0.4})`;
-                        ctx.lineWidth = 2 + audioData.avg * 2;
+                        // Additive wave: softer, more ethereal cyan/blue - HYPER-REACTIVE
+                        const addAlpha = wave.alpha * (0.2 + audioData.avg * 0.6);
+                        ctx.strokeStyle = `hsla(180, 60%, 65%, ${addAlpha})`;
+                        ctx.lineWidth = 2 + audioData.avg * 5;  // Much thicker on loud
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
 
-                        // Softer inner glow
-                        ctx.strokeStyle = `hsla(200, 70%, 75%, ${wave.alpha * 0.2})`;
-                        ctx.lineWidth = 6;
+                        // Softer inner glow - HYPER-REACTIVE
+                        ctx.strokeStyle = `hsla(200, 70%, 75%, ${addAlpha * 0.5})`;
+                        ctx.lineWidth = 6 + audioData.avg * 10;  // Much thicker
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
@@ -659,22 +663,24 @@
         function animate() {
             requestAnimationFrame(animate);
 
-            // Trail effect - fill with semi-transparent background
-            ctx.fillStyle = 'rgba(10, 15, 25, 0.15)';
-            ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-            // Get audio data
+            // Get audio data FIRST
             const audioData = getAudioData();
 
-            // Calculate zoom based on audio intensity
-            // Quiet: zoom out slightly (0.95), Loud: zoom in (1.15)
-            const audioZoom = 0.95 + audioData.avg * 0.2;  // 0.95 to 1.15
+            // Trail effect - HYPER-REACTIVE background fade
+            // Faster fade on loud (more energy = clearer visuals), slower on quiet (more trails)
+            const trailFade = 0.08 + audioData.avg * 0.25;  // 0.08 to 0.33
+            ctx.fillStyle = `rgba(10, 15, 25, ${trailFade})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Calculate zoom based on audio intensity - HYPER-REACTIVE
+            // Quiet: zoom out (0.9), Loud: zoom in dramatically (1.35)
+            const audioZoom = 0.9 + audioData.avg * 0.45;  // 0.9 to 1.35 (wider range)
 
             // Combine manual zoom and audio zoom
             targetZoom = manualZoom * audioZoom;
 
-            // Smooth zoom transition
-            currentZoom += (targetZoom - currentZoom) * 0.1;
+            // HYPER-REACTIVE zoom transition - faster response
+            currentZoom += (targetZoom - currentZoom) * 0.25;  // 0.25 instead of 0.1
 
             // Save canvas state
             ctx.save();
@@ -712,29 +718,37 @@
                 }
             }
 
-            // Update and draw mouse trail
+            // Update and draw mouse trail - HYPER-REACTIVE to audio
             for (let i = mouseTrail.length - 1; i >= 0; i--) {
                 const trail = mouseTrail[i];
                 trail.life -= 0.01;  // Decay over time
 
                 if (trail.life > 0) {
+                    // HYPER-REACTIVE sizing - pulse with audio
+                    const audioPulse = 1 + audioData.avg * 1.5;  // 1x to 2.5x size
+                    const trailSize = 8 * trail.life * audioPulse;
+                    const coreSize = 2 * trail.life * audioPulse;
+
                     // Draw trail point with fading glow
                     const gradient = ctx.createRadialGradient(
                         trail.x, trail.y, 0,
-                        trail.x, trail.y, 8 * trail.life
+                        trail.x, trail.y, trailSize
                     );
-                    gradient.addColorStop(0, `hsla(${trail.hue}, 70%, 60%, ${trail.life * 0.5})`);
+                    // HYPER-REACTIVE brightness
+                    const trailAlpha = trail.life * (0.3 + audioData.avg * 0.5);
+                    gradient.addColorStop(0, `hsla(${trail.hue}, 70%, 60%, ${trailAlpha})`);
                     gradient.addColorStop(1, `hsla(${trail.hue}, 70%, 60%, 0)`);
 
                     ctx.fillStyle = gradient;
                     ctx.beginPath();
-                    ctx.arc(trail.x, trail.y, 8 * trail.life, 0, Math.PI * 2);
+                    ctx.arc(trail.x, trail.y, trailSize, 0, Math.PI * 2);
                     ctx.fill();
 
-                    // Draw small core
-                    ctx.fillStyle = `hsla(${trail.hue}, 80%, 70%, ${trail.life * 0.7})`;
+                    // Draw small core - brighter on loud
+                    const coreAlpha = trail.life * (0.5 + audioData.avg * 0.8);
+                    ctx.fillStyle = `hsla(${trail.hue}, 80%, 70%, ${coreAlpha})`;
                     ctx.beginPath();
-                    ctx.arc(trail.x, trail.y, 2 * trail.life, 0, Math.PI * 2);
+                    ctx.arc(trail.x, trail.y, coreSize, 0, Math.PI * 2);
                     ctx.fill();
                 } else {
                     mouseTrail.splice(i, 1);
