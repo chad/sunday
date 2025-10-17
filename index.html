@@ -102,12 +102,36 @@
             0%, 100% { opacity: 0.6; }
             50% { opacity: 1; }
         }
+
+        #sundayText {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: rgba(100, 180, 200, 0.15);
+            font-size: 120px;
+            font-weight: 100;
+            letter-spacing: 40px;
+            text-transform: lowercase;
+            z-index: 1500;
+            pointer-events: none;
+            opacity: 1;
+            transition: opacity 4s ease-out;
+            text-indent: 40px;
+            font-family: 'Courier New', monospace;
+            text-shadow: 0 0 20px rgba(100, 180, 200, 0.1);
+        }
+
+        #sundayText.fadeOut {
+            opacity: 0;
+        }
     </style>
 </head>
 <body>
     <div id="clickOverlay">
         <div id="clickMessage">click anywhere</div>
     </div>
+    <div id="sundayText">s u n d a y</div>
     <canvas id="canvas"></canvas>
     <audio id="audio" src="sunday.mp3" loop></audio>
     <div id="progressBar">
@@ -121,6 +145,7 @@
         const progressBar = document.getElementById('progressBar');
         const progressFill = document.getElementById('progressFill');
         const clickOverlay = document.getElementById('clickOverlay');
+        const sundayText = document.getElementById('sundayText');
 
         // Mouse tracking
         let mouseX = window.innerWidth / 2;
@@ -508,6 +533,11 @@
 
             // Hide overlay
             clickOverlay.classList.add('hidden');
+
+            // Fade out sunday text
+            setTimeout(() => {
+                sundayText.classList.add('fadeOut');
+            }, 500);
 
             setupAudio();
             initParticles();
