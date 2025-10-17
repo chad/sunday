@@ -235,6 +235,20 @@
         let lastMouseY = mouseY;
         let isDragging = false;
 
+        // Auto-pilot mode for when user is idle
+        let lastUserInteraction = Date.now();
+        let autoPilotActive = false;
+        const IDLE_TIMEOUT = 15000;  // 15 seconds of no interaction
+        let autoPilotState = {
+            gesture: null,
+            startTime: 0,
+            startX: 0,
+            startY: 0,
+            targetX: 0,
+            targetY: 0,
+            duration: 0
+        };
+
         // Interactive effects
         let clickWaves = [];
         let mouseTrail = [];  // Persistent trail of mouse movement
@@ -246,6 +260,7 @@
 
         // Mouse move handler - creates trails, spawns particles, and controls audio
         window.addEventListener('mousemove', (e) => {
+            resetAutoPilot();  // User interaction detected
             lastMouseX = mouseX;
             lastMouseY = mouseY;
             mouseX = e.clientX;
@@ -295,6 +310,7 @@
 
         // Mouse down - start dragging
         canvas.addEventListener('mousedown', (e) => {
+            resetAutoPilot();  // User interaction detected
             if (e.button === 0) {  // Left click
                 isDragging = true;
             }
@@ -309,6 +325,7 @@
 
         // Click handler - Right click removes nearby particles (destructive)
         canvas.addEventListener('contextmenu', (e) => {
+            resetAutoPilot();  // User interaction detected
             e.preventDefault();
 
             // Remove particles within radius
@@ -343,6 +360,7 @@
 
         // Left click - create DRAMATIC additive ripple wave with multiple rings
         canvas.addEventListener('click', (e) => {
+            resetAutoPilot();  // User interaction detected
             // Create primary wave
             clickWaves.push({
                 x: e.clientX,
@@ -1204,6 +1222,7 @@
 
         // Mouse wheel handler
         window.addEventListener('wheel', (e) => {
+            resetAutoPilot();  // User interaction detected
             e.preventDefault();
 
             // Adjust manual zoom with WIDER range for infinite feel (0.3x to 3.0x)
@@ -1261,6 +1280,9 @@
         // Animation loop
         function animate() {
             requestAnimationFrame(animate);
+
+            // Update auto-pilot system
+            updateAutoPilot();
 
             // Get audio data FIRST
             const audioData = getAudioData();
@@ -1410,6 +1432,249 @@
 
             // Decay mouse influence
             mouseInfluence *= 0.95;
+        }
+
+        // Auto-pilot system - simulates natural user gestures when idle
+        function updateAutoPilot() {
+            const now = Date.now();
+            const timeSinceInteraction = now - lastUserInteraction;
+
+            // Enable auto-pilot after idle timeout
+            if (!autoPilotActive && timeSinceInteraction > IDLE_TIMEOUT && started) {
+                autoPilotActive = true;
+                startNewAutoPilotGesture();
+            }
+
+            // Execute current auto-pilot gesture
+            if (autoPilotActive && autoPilotState.gesture) {
+                const elapsed = now - autoPilotState.startTime;
+                const progress = Math.min(1, elapsed / autoPilotState.duration);
+
+                switch (autoPilotState.gesture) {
+                    case 'smooth-move':
+                        // Smooth mouse movement with easing
+                        const eased = 1 - Math.pow(1 - progress, 3);  // Ease out cubic
+                        mouseX = autoPilotState.startX + (autoPilotState.targetX - autoPilotState.startX) * eased;
+                        mouseY = autoPilotState.startY + (autoPilotState.targetY - autoPilotState.startY) * eased;
+
+                        // Simulate filter/delay changes
+                        if (filterNode && audioContext) {
+                            const filterFreq = 20000 - (mouseY / canvas.height) * 19800 + 200;
+                            filterNode.frequency.setTargetAtTime(filterFreq, audioContext.currentTime, 0.05);
+                            const delayMix = (mouseX / canvas.width) * 0.25;
+                            const feedback = (mouseX / canvas.width) * 0.35;
+                            if (wetGain && feedbackGain) {
+                                wetGain.gain.setTargetAtTime(delayMix, audioContext.currentTime, 0.1);
+                                feedbackGain.gain.setTargetAtTime(feedback, audioContext.currentTime, 0.1);
+                            }
+                        }
+                        break;
+
+                    case 'circular-move':
+                        // Circular mouse motion
+                        const angle = progress * Math.PI * 2;
+                        const radius = 150 + Math.sin(progress * Math.PI * 4) * 50;
+                        mouseX = autoPilotState.startX + Math.cos(angle) * radius;
+                        mouseY = autoPilotState.startY + Math.sin(angle) * radius;
+
+                        // Audio effects
+                        if (filterNode && audioContext) {
+                            const filterFreq = 20000 - (mouseY / canvas.height) * 19800 + 200;
+                            filterNode.frequency.setTargetAtTime(filterFreq, audioContext.currentTime, 0.05);
+                            const delayMix = (mouseX / canvas.width) * 0.25;
+                            const feedback = (mouseX / canvas.width) * 0.35;
+                            if (wetGain && feedbackGain) {
+                                wetGain.gain.setTargetAtTime(delayMix, audioContext.currentTime, 0.1);
+                                feedbackGain.gain.setTargetAtTime(feedback, audioContext.currentTime, 0.1);
+                            }
+                        }
+                        break;
+
+                    case 'drag-paint':
+                        // Simulate drag painting
+                        isDragging = true;
+                        const dragEased = progress < 0.5 ? 2 * progress : 2 - 2 * progress;  // Ease in-out
+                        mouseX = autoPilotState.startX + (autoPilotState.targetX - autoPilotState.startX) * progress;
+                        mouseY = autoPilotState.startY + (autoPilotState.targetY - autoPilotState.startY) * dragEased;
+
+                        // Create particles
+                        if (Math.random() < 0.5) {
+                            const newParticle = new Particle();
+                            newParticle.x = mouseX + (Math.random() - 0.5) * 20;
+                            newParticle.baseX = newParticle.x;
+                            newParticle.y = mouseY + (Math.random() - 0.5) * 20;
+                            newParticle.baseY = newParticle.y;
+                            newParticle.userCreated = true;
+                            newParticle.permanent = true;
+                            newParticle.birthTime = Date.now();
+                            userCreatedParticles.push(newParticle);
+                        }
+
+                        // Trail
+                        if (Math.random() < 0.25) {
+                            mouseTrail.push({
+                                x: mouseX,
+                                y: mouseY,
+                                life: 2.0,
+                                hue: 180 + Math.random() * 40,
+                                createdAt: Date.now()
+                            });
+                        }
+                        break;
+
+                    case 'click':
+                        // Already executed at start, just wait for duration
+                        break;
+
+                    case 'zoom':
+                        // Simulate scroll zoom
+                        const zoomProgress = Math.sin(progress * Math.PI);  // Smooth zoom in and out
+                        manualZoom = 1.0 + zoomProgress * 0.8;  // Zoom from 1.0 to 1.8 and back
+                        break;
+
+                    case 'figure-eight':
+                        // Figure-8 pattern (infinity symbol)
+                        const t = progress * Math.PI * 2;
+                        const scale = 200;
+                        mouseX = autoPilotState.startX + scale * Math.sin(t);
+                        mouseY = autoPilotState.startY + scale * Math.sin(t) * Math.cos(t);
+
+                        // Audio effects
+                        if (filterNode && audioContext) {
+                            const filterFreq = 20000 - (mouseY / canvas.height) * 19800 + 200;
+                            filterNode.frequency.setTargetAtTime(filterFreq, audioContext.currentTime, 0.05);
+                            const delayMix = (mouseX / canvas.width) * 0.25;
+                            const feedback = (mouseX / canvas.width) * 0.35;
+                            if (wetGain && feedbackGain) {
+                                wetGain.gain.setTargetAtTime(delayMix, audioContext.currentTime, 0.1);
+                                feedbackGain.gain.setTargetAtTime(feedback, audioContext.currentTime, 0.1);
+                            }
+                        }
+                        break;
+                }
+
+                // Check if gesture is complete
+                if (progress >= 1) {
+                    // Stop dragging if needed
+                    if (autoPilotState.gesture === 'drag-paint') {
+                        isDragging = false;
+                    }
+
+                    // Wait 1-3 seconds before next gesture
+                    const waitTime = 1000 + Math.random() * 2000;
+                    setTimeout(() => {
+                        if (autoPilotActive) {
+                            startNewAutoPilotGesture();
+                        }
+                    }, waitTime);
+
+                    autoPilotState.gesture = null;
+                }
+            }
+        }
+
+        // Start a new random auto-pilot gesture
+        function startNewAutoPilotGesture() {
+            const gestures = ['smooth-move', 'circular-move', 'drag-paint', 'click', 'zoom', 'figure-eight'];
+            const gesture = gestures[Math.floor(Math.random() * gestures.length)];
+
+            const now = Date.now();
+            autoPilotState.startTime = now;
+            autoPilotState.gesture = gesture;
+            autoPilotState.startX = mouseX;
+            autoPilotState.startY = mouseY;
+
+            // Generate target based on gesture type
+            switch (gesture) {
+                case 'smooth-move':
+                    autoPilotState.targetX = Math.random() * canvas.width;
+                    autoPilotState.targetY = Math.random() * canvas.height;
+                    autoPilotState.duration = 3000 + Math.random() * 3000;  // 3-6 seconds
+                    break;
+
+                case 'circular-move':
+                    autoPilotState.targetX = canvas.width / 2 + (Math.random() - 0.5) * canvas.width * 0.5;
+                    autoPilotState.targetY = canvas.height / 2 + (Math.random() - 0.5) * canvas.height * 0.5;
+                    autoPilotState.duration = 4000 + Math.random() * 3000;  // 4-7 seconds
+                    break;
+
+                case 'drag-paint':
+                    autoPilotState.targetX = Math.random() * canvas.width;
+                    autoPilotState.targetY = Math.random() * canvas.height;
+                    autoPilotState.duration = 2000 + Math.random() * 2000;  // 2-4 seconds
+                    break;
+
+                case 'click':
+                    // Execute click immediately
+                    autoPilotState.targetX = mouseX;
+                    autoPilotState.targetY = mouseY;
+                    autoPilotState.duration = 100;  // Very short
+
+                    // Simulate click event
+                    clickWaves.push({
+                        x: mouseX,
+                        y: mouseY,
+                        radius: 0,
+                        maxRadius: 800 + Math.random() * 400,
+                        alpha: 1.5,
+                        speed: 1.2 + Math.random() * 0.8,
+                        age: 0,
+                        isVoid: false,
+                        isPrimary: true
+                    });
+
+                    setTimeout(() => {
+                        clickWaves.push({
+                            x: mouseX,
+                            y: mouseY,
+                            radius: 0,
+                            maxRadius: 600 + Math.random() * 300,
+                            alpha: 1.0,
+                            speed: 0.8 + Math.random() * 0.4,
+                            age: 0,
+                            isVoid: false,
+                            isPrimary: false
+                        });
+                    }, 150);
+
+                    setTimeout(() => {
+                        clickWaves.push({
+                            x: mouseX,
+                            y: mouseY,
+                            radius: 0,
+                            maxRadius: 400 + Math.random() * 200,
+                            alpha: 0.8,
+                            speed: 0.5 + Math.random() * 0.3,
+                            age: 0,
+                            isVoid: false,
+                            isPrimary: false
+                        });
+                    }, 300);
+
+                    clickZoomPulse = 1.15;
+                    break;
+
+                case 'zoom':
+                    autoPilotState.duration = 5000 + Math.random() * 3000;  // 5-8 seconds
+                    break;
+
+                case 'figure-eight':
+                    autoPilotState.targetX = canvas.width / 2;
+                    autoPilotState.targetY = canvas.height / 2;
+                    autoPilotState.duration = 6000 + Math.random() * 2000;  // 6-8 seconds
+                    break;
+            }
+        }
+
+        // Reset auto-pilot when user interacts
+        function resetAutoPilot() {
+            lastUserInteraction = Date.now();
+            if (autoPilotActive) {
+                autoPilotActive = false;
+                autoPilotState.gesture = null;
+                isDragging = false;
+                manualZoom = 1.0;  // Reset zoom to default
+            }
         }
 
         // Start on user interaction
