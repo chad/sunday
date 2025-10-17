@@ -15,8 +15,9 @@ const { execSync } = require('child_process');
 // Parse command line arguments
 const args = process.argv.slice(2);
 if (args.length < 2) {
-    console.error('Usage: node build.js <mp3-file> <title> [output-dir] [flavor]');
+    console.error('Usage: node build.js <mp3-file> <title> [output-dir] [flavor] [base-url]');
     console.error('Example: node build.js mytrack.mp3 "Midnight Dreams" ./builds sad');
+    console.error('Example with URL: node build.js mytrack.mp3 "Midnight Dreams" ./builds sad https://mysite.com');
     console.error('Flavors: intense, hot, cold, sad, dreamy (or auto for automatic detection)');
     process.exit(1);
 }
@@ -25,6 +26,7 @@ const mp3File = args[0];
 const title = args[1];
 const outputDir = args[2] || './builds';
 const flavor = args[3] || 'auto';
+const baseUrl = args[4] || '';  // Empty string for local testing
 const buildId = crypto.randomBytes(4).toString('hex');
 
 // Validate MP3 file exists
@@ -233,14 +235,25 @@ template = template.replace(
     `const triggers = [\n                ${flashbackTimesCode}\n            ];`
 );
 
+// Construct URLs for social media
+const buildDirName = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${buildId}`;
+const pageUrl = baseUrl ? `${baseUrl}/${buildDirName}/` : '';
+const imageUrl = baseUrl ? `${baseUrl}/${buildDirName}/preview.jpg` : 'preview.jpg';
+const audioUrl = baseUrl ? `${baseUrl}/${buildDirName}/${modifications.mp3File}` : modifications.mp3File;
+
 // Update meta tags for social media
 template = template.replace(/<meta name="title" content=".*?">/, `<meta name="title" content="${modifications.title}">`);
 template = template.replace(/<meta name="description" content=".*?">/, `<meta name="description" content="Interactive audio visualizer with adaptive music analysis. Click to play and experience ${modifications.title}.">`);
+template = template.replace(/<meta property="og:url" content=".*?">/, `<meta property="og:url" content="${pageUrl}">`);
 template = template.replace(/<meta property="og:title" content=".*?">/, `<meta property="og:title" content="${modifications.title}">`);
 template = template.replace(/<meta property="og:description" content=".*?">/, `<meta property="og:description" content="Interactive audio visualizer with adaptive music analysis. Click to play and experience ${modifications.title}.">`);
-template = template.replace(/<meta property="og:audio" content=".*?">/, `<meta property="og:audio" content="${modifications.mp3File}">`);
+template = template.replace(/<meta property="og:image" content=".*?">/, `<meta property="og:image" content="${imageUrl}">`);
+template = template.replace(/<meta property="og:audio" content=".*?">/, `<meta property="og:audio" content="${audioUrl}">`);
+template = template.replace(/<meta property="twitter:url" content=".*?">/, `<meta property="twitter:url" content="${pageUrl}">`);
 template = template.replace(/<meta property="twitter:title" content=".*?">/, `<meta property="twitter:title" content="${modifications.title}">`);
 template = template.replace(/<meta property="twitter:description" content=".*?">/, `<meta property="twitter:description" content="Interactive audio visualizer with adaptive music analysis. Click to play and experience ${modifications.title}.">`);
+template = template.replace(/<meta property="twitter:image" content=".*?">/, `<meta property="twitter:image" content="${imageUrl}">`);
+template = template.replace(/<meta property="twitter:player" content=".*?">/, `<meta property="twitter:player" content="${pageUrl}">`);
 
 // Add build ID comment at top
 template = template.replace(
@@ -332,5 +345,14 @@ console.log(`   cd ${buildDir}`);
 console.log(`   python3 -m http.server 8000`);
 console.log(`   Open: http://localhost:8000`);
 console.log(`\n📱 Social media ready:`);
-console.log(`   Share your deployed URL on Twitter, Facebook, etc.`);
-console.log(`   Preview image shows title with play button interface\n`);
+if (baseUrl) {
+    console.log(`   ✓ URLs configured for: ${baseUrl}`);
+    console.log(`   ✓ Page URL: ${pageUrl}`);
+    console.log(`   ✓ Preview image: ${imageUrl}`);
+    console.log(`   Share your URL on Twitter, Facebook, etc.`);
+} else {
+    console.log(`   ⚠️  No base URL provided - social media previews won't work`);
+    console.log(`   To fix: Rebuild with your deployed URL`);
+    console.log(`   Example: node build.js "${mp3File}" "${title}" ./builds ${flavor} https://yoursite.com`);
+}
+console.log();
