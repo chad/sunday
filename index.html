@@ -548,6 +548,16 @@
         // Zoom variables
         let currentZoom = 1.0;
         let targetZoom = 1.0;
+        let manualZoom = 1.0;  // User-controlled zoom via mouse wheel
+
+        // Mouse wheel handler
+        window.addEventListener('wheel', (e) => {
+            e.preventDefault();
+
+            // Adjust manual zoom (0.5x to 2.0x range)
+            const zoomDelta = e.deltaY * -0.001;
+            manualZoom = Math.max(0.5, Math.min(2.0, manualZoom + zoomDelta));
+        }, { passive: false });
 
         // Animation loop
         function animate() {
@@ -562,7 +572,10 @@
 
             // Calculate zoom based on audio intensity
             // Quiet: zoom out slightly (0.95), Loud: zoom in (1.15)
-            targetZoom = 0.95 + audioData.avg * 0.2;  // 0.95 to 1.15
+            const audioZoom = 0.95 + audioData.avg * 0.2;  // 0.95 to 1.15
+
+            // Combine manual zoom and audio zoom
+            targetZoom = manualZoom * audioZoom;
 
             // Smooth zoom transition
             currentZoom += (targetZoom - currentZoom) * 0.1;
