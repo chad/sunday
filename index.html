@@ -130,12 +130,12 @@
         /* Interaction prompts */
         .instructions {
             position: fixed;
-            color: rgba(100, 180, 200, 0.4);
-            font-size: 11px;
+            color: rgba(100, 180, 200, 0.6);  /* Increased from 0.4 to 0.6 */
+            font-size: 13px;  /* Increased from 11px to 13px */
             font-weight: 300;
             letter-spacing: 1.5px;
             text-transform: lowercase;
-            z-index: 1500;
+            z-index: 2500;  /* Above click overlay (was 1500) */
             pointer-events: none;
             opacity: 1;
             transition: opacity 3s ease-out;
