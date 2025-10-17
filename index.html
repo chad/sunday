@@ -341,18 +341,53 @@
             });
         });
 
-        // Left click - create additive ripple wave
+        // Left click - create DRAMATIC additive ripple wave with multiple rings
         canvas.addEventListener('click', (e) => {
+            // Create primary wave
             clickWaves.push({
                 x: e.clientX,
                 y: e.clientY,
                 radius: 0,
-                maxRadius: 500 + Math.random() * 300,
-                alpha: 1,
-                speed: 0.6 + Math.random() * 0.4,
+                maxRadius: 800 + Math.random() * 400,  // Much larger (was 500-800)
+                alpha: 1.5,  // Brighter start (was 1)
+                speed: 1.2 + Math.random() * 0.8,  // Faster (was 0.6-1.0)
                 age: 0,
-                isVoid: false
+                isVoid: false,
+                isPrimary: true
             });
+
+            // Create secondary wave ring (delayed start)
+            setTimeout(() => {
+                clickWaves.push({
+                    x: e.clientX,
+                    y: e.clientY,
+                    radius: 0,
+                    maxRadius: 600 + Math.random() * 300,
+                    alpha: 1.0,
+                    speed: 0.8 + Math.random() * 0.4,
+                    age: 0,
+                    isVoid: false,
+                    isPrimary: false
+                });
+            }, 150);
+
+            // Create tertiary wave ring (more delayed)
+            setTimeout(() => {
+                clickWaves.push({
+                    x: e.clientX,
+                    y: e.clientY,
+                    radius: 0,
+                    maxRadius: 400 + Math.random() * 200,
+                    alpha: 0.8,
+                    speed: 0.5 + Math.random() * 0.3,
+                    age: 0,
+                    isVoid: false,
+                    isPrimary: false
+                });
+            }, 300);
+
+            // Trigger zoom pulse effect on click
+            clickZoomPulse = 1.15;  // Zoom in slightly on click
         });
 
         // Resize handler
@@ -806,75 +841,111 @@
             }
         }
 
-        // Draw and update click waves
+        // Draw and update click waves - DRAMATICALLY ENHANCED
         function updateClickWaves(audioData) {
             for (let i = clickWaves.length - 1; i >= 0; i--) {
                 const wave = clickWaves[i];
 
-                // Update wave - HYPER-REACTIVE expansion speed
-                wave.radius += wave.speed * (1 + audioData.avg * 1.0);  // 3x more reactive
-                wave.alpha -= 0.003 - audioData.avg * 0.001;  // Fade slower on quiet, faster on loud
+                // Update wave - DRAMATIC expansion speed
+                wave.radius += wave.speed * (2 + audioData.avg * 2.0);  // Much faster!
+                wave.alpha -= wave.isPrimary ? 0.002 : 0.004;  // Primary wave lasts longer
                 wave.age += 1;  // Increment age
 
                 // Draw wave
                 if (wave.alpha > 0) {
                     // Different visual style for void waves (destructive) vs additive waves
                     if (wave.isVoid) {
-                        // Void wave: darker, reddish, ominous - HYPER-REACTIVE
-                        const voidAlpha = wave.alpha * (0.3 + audioData.avg * 0.5);
-                        ctx.strokeStyle = `hsla(0, 60%, 40%, ${voidAlpha})`;
-                        ctx.lineWidth = 3 + audioData.avg * 5;  // Much thicker on loud
+                        // Void wave: darker, reddish, ominous - DRAMATIC
+                        const voidAlpha = wave.alpha * (0.5 + audioData.avg * 0.7);
+
+                        // Outer ring - bright red
+                        ctx.strokeStyle = `hsla(0, 80%, 55%, ${voidAlpha})`;
+                        ctx.lineWidth = 5 + audioData.avg * 8;
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
 
-                        // Dark inner glow - HYPER-REACTIVE
-                        ctx.strokeStyle = `hsla(340, 70%, 35%, ${voidAlpha * 0.6})`;
-                        ctx.lineWidth = 7 + audioData.avg * 8;  // Much thicker
+                        // Middle ring - dark red glow
+                        ctx.strokeStyle = `hsla(340, 80%, 45%, ${voidAlpha * 0.7})`;
+                        ctx.lineWidth = 12 + audioData.avg * 15;
+                        ctx.beginPath();
+                        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        // Inner ring - deepest glow
+                        ctx.strokeStyle = `hsla(0, 70%, 30%, ${voidAlpha * 0.4})`;
+                        ctx.lineWidth = 20 + audioData.avg * 20;
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
                     } else {
-                        // Additive wave: softer, more ethereal cyan/blue - HYPER-REACTIVE
-                        const addAlpha = wave.alpha * (0.2 + audioData.avg * 0.6);
-                        ctx.strokeStyle = `hsla(180, 60%, 65%, ${addAlpha})`;
-                        ctx.lineWidth = 2 + audioData.avg * 5;  // Much thicker on loud
+                        // Additive wave: DRAMATICALLY brighter and more ethereal
+                        const addAlpha = wave.alpha * (0.4 + audioData.avg * 1.0);
+                        const isPrimary = wave.isPrimary;
+
+                        // Outer sharp ring - brilliant cyan
+                        ctx.strokeStyle = `hsla(180, 90%, 75%, ${addAlpha * (isPrimary ? 1.2 : 0.8)})`;
+                        ctx.lineWidth = (isPrimary ? 4 : 2) + audioData.avg * 8;
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
 
-                        // Softer inner glow - HYPER-REACTIVE
-                        ctx.strokeStyle = `hsla(200, 70%, 75%, ${addAlpha * 0.5})`;
-                        ctx.lineWidth = 6 + audioData.avg * 10;  // Much thicker
+                        // Middle glow ring - bright blue
+                        ctx.strokeStyle = `hsla(200, 85%, 70%, ${addAlpha * (isPrimary ? 0.8 : 0.6)})`;
+                        ctx.lineWidth = (isPrimary ? 10 : 7) + audioData.avg * 15;
                         ctx.beginPath();
                         ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                         ctx.stroke();
+
+                        // Inner soft glow - ethereal teal
+                        ctx.strokeStyle = `hsla(190, 75%, 65%, ${addAlpha * (isPrimary ? 0.5 : 0.3)})`;
+                        ctx.lineWidth = (isPrimary ? 18 : 12) + audioData.avg * 25;
+                        ctx.beginPath();
+                        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        // Radial flash at center (only for primary wave when young)
+                        if (isPrimary && wave.age < 20) {
+                            const flashAlpha = (1 - wave.age / 20) * addAlpha * 0.8;
+                            const flashGradient = ctx.createRadialGradient(
+                                wave.x, wave.y, 0,
+                                wave.x, wave.y, wave.radius * 0.3
+                            );
+                            flashGradient.addColorStop(0, `hsla(180, 100%, 85%, ${flashAlpha})`);
+                            flashGradient.addColorStop(1, `hsla(180, 100%, 85%, 0)`);
+                            ctx.fillStyle = flashGradient;
+                            ctx.beginPath();
+                            ctx.arc(wave.x, wave.y, wave.radius * 0.3, 0, Math.PI * 2);
+                            ctx.fill();
+                        }
                     }
 
-                    // REPEL then ebb back effect
-                    particles.forEach(particle => {
+                    // DRAMATIC particle interaction - much stronger forces
+                    const allParticles = [...particles, ...userCreatedParticles];
+                    allParticles.forEach(particle => {
                         const dx = particle.baseX - wave.x;  // Direction away from wave center
                         const dy = particle.baseY - wave.y;
                         const dist = Math.sqrt(dx * dx + dy * dy);
 
-                        // Wider interaction band
-                        if (Math.abs(dist - wave.radius) < 100) {
-                            const proximity = (100 - Math.abs(dist - wave.radius)) / 100;
+                        // MUCH wider interaction band for dramatic effect
+                        const interactionBand = wave.isPrimary ? 200 : 150;
+                        if (Math.abs(dist - wave.radius) < interactionBand) {
+                            const proximity = (interactionBand - Math.abs(dist - wave.radius)) / interactionBand;
 
-                            // Phase 1: Strong repel for first 60 frames (1 second at 60fps)
-                            // Phase 2: Gentle pull back after that
+                            // Phase 1: VERY strong repel for first 60 frames
+                            // Phase 2: Stronger pull back after that
                             let forceDirection = 1; // 1 = repel, -1 = attract
                             let forceMagnitude = 0;
 
                             if (wave.age < 60) {
-                                // Initial repel phase - push particles away
+                                // Initial repel phase - MUCH stronger push
                                 forceDirection = 1;
-                                forceMagnitude = proximity * 1.2;  // Strong push
+                                forceMagnitude = proximity * (wave.isPrimary ? 3.5 : 2.0);  // 3x stronger!
                             } else {
-                                // Ebb back phase - gentle pull toward original position
+                                // Ebb back phase - stronger pull
                                 forceDirection = -1;
-                                const ebbProgress = Math.min((wave.age - 60) / 120, 1);  // 0 to 1 over 2 seconds
-                                forceMagnitude = proximity * 0.3 * ebbProgress;  // Gentle pull that fades in
+                                const ebbProgress = Math.min((wave.age - 60) / 120, 1);
+                                forceMagnitude = proximity * 0.8 * ebbProgress;  // 2.5x stronger pull
                             }
 
                             if (dist > 0) {
@@ -965,6 +1036,7 @@
         let currentZoom = 1.0;
         let targetZoom = 1.0;
         let manualZoom = 1.0;  // User-controlled zoom via mouse wheel
+        let clickZoomPulse = 1.0;  // Temporary zoom pulse from clicks
 
         // Mouse wheel handler
         window.addEventListener('wheel', (e) => {
@@ -992,8 +1064,11 @@
             // Quiet: zoom WAY out for infinite feel (0.5), Loud: zoom in dramatically (1.6)
             const audioZoom = 0.5 + audioData.avg * 1.1;  // 0.5 to 1.6 (massive range!)
 
-            // Combine manual zoom and audio zoom
-            targetZoom = manualZoom * audioZoom;
+            // Decay click zoom pulse back to 1.0
+            clickZoomPulse += (1.0 - clickZoomPulse) * 0.08;  // Smooth decay
+
+            // Combine manual zoom, audio zoom, and click pulse
+            targetZoom = manualZoom * audioZoom * clickZoomPulse;
 
             // HYPER-REACTIVE zoom transition - faster response
             currentZoom += (targetZoom - currentZoom) * 0.25;  // 0.25 instead of 0.1
