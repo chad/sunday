@@ -104,53 +104,11 @@ ctx.font = '100 80px "Courier New", monospace';
 ctx.shadowColor = 'rgba(100, 180, 200, 0.5)';
 ctx.shadowBlur = 30;
 ctx.fillStyle = 'rgba(100, 180, 200, 0.9)';
-ctx.fillText(title.toLowerCase(), width / 2, height / 2 - 80);
+ctx.fillText(title.toLowerCase(), width / 2, height / 2);
 
 // Reset shadow
 ctx.shadowColor = 'transparent';
 ctx.shadowBlur = 0;
-
-// Draw play button container (like YouTube Music)
-const playButtonY = height / 2 + 80;
-const playButtonWidth = 200;
-const playButtonHeight = 60;
-
-// Play button background
-ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-ctx.beginPath();
-ctx.roundRect(width / 2 - playButtonWidth / 2, playButtonY - playButtonHeight / 2,
-              playButtonWidth, playButtonHeight, 30);
-ctx.fill();
-
-// Play button border
-ctx.strokeStyle = 'rgba(100, 180, 200, 0.6)';
-ctx.lineWidth = 2;
-ctx.stroke();
-
-// Play icon (triangle)
-const playIconSize = 20;
-const playIconX = width / 2 - 15;
-const playIconY = playButtonY;
-
-ctx.fillStyle = 'rgba(100, 180, 200, 0.9)';
-ctx.beginPath();
-ctx.moveTo(playIconX, playIconY - playIconSize / 2);
-ctx.lineTo(playIconX, playIconY + playIconSize / 2);
-ctx.lineTo(playIconX + playIconSize, playIconY);
-ctx.closePath();
-ctx.fill();
-
-// "PLAY MUSIC" text
-ctx.font = '600 16px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-ctx.fillStyle = 'rgba(100, 180, 200, 0.9)';
-ctx.textAlign = 'left';
-ctx.fillText('PLAY MUSIC', playIconX + playIconSize + 15, playIconY + 1);
-
-// Add "Interactive Visualizer" subtitle
-ctx.font = '300 20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-ctx.textAlign = 'center';
-ctx.fillStyle = 'rgba(100, 180, 200, 0.5)';
-ctx.fillText('interactive audio visualizer', width / 2, height / 2 - 10);
 
 // Save to file
 const buffer = canvas.toBuffer('image/jpeg', { quality: 0.95 });
