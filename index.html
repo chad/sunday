@@ -481,19 +481,14 @@
                 this.baseSize = 1 + Math.random() * 3;
                 this.size = this.baseSize;
 
-                // Assign color - either blue or green
-                if (Math.random() > 0.5) {
-                    this.hue = 200 + Math.random() * 40; // Blues
-                } else {
-                    this.hue = 160 + Math.random() * 40; // Greens
-                }
-
+                // Assign color based on music profile
+                this.hue = musicProfile.baseHue + (Math.random() - 0.5) * musicProfile.hueRange;
                 this.saturation = 50 + Math.random() * 20;
                 this.lightness = 50 + Math.random() * 30;
                 this.brightness = 1;
 
                 this.phase = Math.random() * Math.PI * 2;
-                this.speed = 0.01 + Math.random() * 0.02;
+                this.speed = musicProfile.particleSpeed * (0.5 + Math.random());
 
                 // Assign frequency band (0: low, 1: mid, 2: high)
                 this.frequencyBand = Math.floor(Math.random() * 3);
@@ -522,12 +517,13 @@
                     this.vy += (dy / distance) * attractionStrength * (0.5 + audioData.avg * 0.5);
                 }
 
-                // Apply friction
-                this.vx *= 0.95;
-                this.vy *= 0.95;
+                // Apply friction (adaptive to music tempo)
+                this.vx *= musicProfile.particleFriction;
+                this.vy *= musicProfile.particleFriction;
 
-                // Update phase for sine wave motion - HYPER-REACTIVE to audio
-                this.phase += this.speed * (1 + audioData.avg * 5);  // 5x instead of 2x
+                // Update phase for sine wave motion - tempo-adaptive
+                const audioMultiplier = analysisComplete ? (1 + audioData.avg * 5) : (1 + audioData.avg * 5);
+                this.phase += this.speed * audioMultiplier;
 
                 // HYPER-REACTIVE audio influence - 6x increase from 300 to 600
                 const audioInfluence = bandIntensity * 600;
@@ -764,15 +760,37 @@
             }
         }
 
-        // Get audio data
+        // Music analysis history and profile
+        let energyHistory = [];  // Track amplitude over time
+        let spectralHistory = [];  // Track spectral characteristics
+        let beatTimes = [];  // Track detected beats
+        let previousAudioData = null;
+        let musicProfile = {
+            tempo: 90,  // BPM
+            spectralCentroid: 2000,  // Hz
+            spectralSpread: 1000,
+            dynamicRange: 3.0,  // Crest factor
+            density: 0.5,  // 0-1
+            warmth: 0.5,  // 0-1 (low = dark/bass, high = bright/treble)
+            particleFriction: 0.95,
+            particleSpeed: 0.015,
+            baseHue: 180,  // Base color
+            hueRange: 60,  // Color palette range
+            amplification: 7.0  // Audio reactivity multiplier
+        };
+        let analysisComplete = false;
+        let analysisStartTime = 0;
+        const ANALYSIS_DURATION = 30000;  // Analyze first 30 seconds
+
+        // Get audio data with advanced analysis
         function getAudioData() {
             if (!analyser || !dataArray) {
-                return { low: 0, mid: 0, high: 0, avg: 0 };
+                return { low: 0, mid: 0, high: 0, avg: 0, spectralCentroid: 0, spectralSpread: 0, onset: false };
             }
 
             analyser.getByteFrequencyData(dataArray);
 
-            // Calculate band averages with amplification
+            // Calculate band averages
             let low = 0, mid = 0, high = 0;
             const bufferLength = dataArray.length;
 
@@ -799,20 +817,166 @@
             }
             high = (high / (highEnd - highStart)) / 255;
 
-            // Overall average using more of the spectrum
+            // Overall average
             let sum = 0;
             for (let i = 0; i < highEnd; i++) {
                 sum += dataArray[i];
             }
             const avg = (sum / highEnd) / 255;
 
-            // HYPER-REACTIVE amplification - doubled for immediate, visceral response
+            // SPECTRAL CENTROID (brightness)
+            let weightedSum = 0;
+            let magnitudeSum = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const frequency = (i * audioContext.sampleRate) / (analyser.fftSize * 2);
+                weightedSum += frequency * dataArray[i];
+                magnitudeSum += dataArray[i];
+            }
+            const spectralCentroid = magnitudeSum > 0 ? weightedSum / magnitudeSum : 2000;
+
+            // SPECTRAL SPREAD (variance)
+            let variance = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                const frequency = (i * audioContext.sampleRate) / (analyser.fftSize * 2);
+                variance += Math.pow(frequency - spectralCentroid, 2) * dataArray[i];
+            }
+            const spectralSpread = magnitudeSum > 0 ? Math.sqrt(variance / magnitudeSum) : 1000;
+
+            // ONSET DETECTION (transients/hits)
+            let onset = false;
+            if (previousAudioData) {
+                let spectralFlux = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    const diff = Math.max(0, dataArray[i] - previousAudioData[i]);
+                    spectralFlux += diff;
+                }
+                spectralFlux /= bufferLength;
+                onset = spectralFlux > 20;  // Threshold for onset
+            }
+            previousAudioData = new Uint8Array(dataArray);
+
+            // Adaptive amplification based on music profile
+            const amplification = musicProfile.amplification;
+
             return {
-                low: Math.min(1, low * 8.0),   // Doubled from 4.5
-                mid: Math.min(1, mid * 8.0),   // Doubled from 4.5
-                high: Math.min(1, high * 9.0), // Extra boost for highs
-                avg: Math.min(1, avg * 7.0)    // Doubled from 4.0
+                low: Math.min(1, low * amplification),
+                mid: Math.min(1, mid * amplification),
+                high: Math.min(1, high * amplification),
+                avg: Math.min(1, avg * amplification),
+                spectralCentroid,
+                spectralSpread,
+                onset
             };
+        }
+
+        // Analyze music character over time (first 30 seconds)
+        function analyzeMusicProfile(audioData) {
+            if (analysisComplete) return;
+
+            const now = Date.now();
+            if (analysisStartTime === 0) {
+                analysisStartTime = now;
+            }
+
+            const elapsed = now - analysisStartTime;
+
+            // Collect history
+            energyHistory.push(audioData.avg);
+            spectralHistory.push({
+                centroid: audioData.spectralCentroid,
+                spread: audioData.spectralSpread
+            });
+
+            // Detect beats
+            if (audioData.onset && audioData.avg > 0.3) {
+                beatTimes.push(now);
+            }
+
+            // After 30 seconds, calculate music profile
+            if (elapsed >= ANALYSIS_DURATION && !analysisComplete) {
+                analysisComplete = true;
+
+                // TEMPO DETECTION (BPM)
+                if (beatTimes.length > 10) {
+                    const intervals = [];
+                    for (let i = 1; i < Math.min(beatTimes.length, 50); i++) {
+                        intervals.push(beatTimes[i] - beatTimes[i-1]);
+                    }
+                    intervals.sort((a, b) => a - b);
+                    const medianInterval = intervals[Math.floor(intervals.length / 2)];
+                    musicProfile.tempo = Math.round(60000 / medianInterval);
+                    musicProfile.tempo = Math.max(60, Math.min(200, musicProfile.tempo));  // Clamp
+                }
+
+                // SPECTRAL CHARACTER
+                const avgCentroid = spectralHistory.reduce((sum, s) => sum + s.centroid, 0) / spectralHistory.length;
+                const avgSpread = spectralHistory.reduce((sum, s) => sum + s.spread, 0) / spectralHistory.length;
+                musicProfile.spectralCentroid = avgCentroid;
+                musicProfile.spectralSpread = avgSpread;
+
+                // Warmth: 0 = dark/bass-heavy, 1 = bright/treble-heavy
+                musicProfile.warmth = Math.min(1, avgCentroid / 4000);
+
+                // DYNAMIC RANGE
+                const peak = Math.max(...energyHistory);
+                const rms = Math.sqrt(energyHistory.reduce((sum, e) => sum + e * e, 0) / energyHistory.length);
+                musicProfile.dynamicRange = peak / (rms + 0.001);
+
+                // DENSITY (spectral complexity)
+                musicProfile.density = Math.min(1, avgSpread / 2000);
+
+                // ADAPT VISUAL PARAMETERS
+                adaptVisualsToMusic();
+
+                console.log('Music Profile:', musicProfile);
+            }
+        }
+
+        // Adapt visual parameters based on analyzed music profile
+        function adaptVisualsToMusic() {
+            // TEMPO → particle physics
+            if (musicProfile.tempo > 140) {
+                // Fast music (EDM, drum & bass)
+                musicProfile.particleFriction = 0.88;  // Snappier
+                musicProfile.particleSpeed = 0.03;  // Faster oscillation
+                musicProfile.amplification = 9.0;  // More reactive
+            } else if (musicProfile.tempo < 80) {
+                // Slow music (ambient, ballad)
+                musicProfile.particleFriction = 0.97;  // Smoother
+                musicProfile.particleSpeed = 0.008;  // Slower oscillation
+                musicProfile.amplification = 6.0;  // More subtle
+            }
+
+            // WARMTH → color palette
+            if (musicProfile.warmth < 0.3) {
+                // Dark/bass-heavy (hip-hop, dubstep)
+                musicProfile.baseHue = 270;  // Purple base
+                musicProfile.hueRange = 60;  // Purple to red
+            } else if (musicProfile.warmth > 0.7) {
+                // Bright/treble-heavy (pop, electronic)
+                musicProfile.baseHue = 180;  // Cyan base
+                musicProfile.hueRange = 80;  // Cyan to blue to magenta
+            } else {
+                // Balanced (rock, indie)
+                musicProfile.baseHue = 200;  // Blue-green base
+                musicProfile.hueRange = 100;
+            }
+
+            // DENSITY → particle count
+            const densityMultiplier = 0.5 + musicProfile.density;
+            baseParticleCount = Math.floor(150 * densityMultiplier);
+            targetParticleCount = baseParticleCount;
+
+            // DYNAMIC RANGE → zoom range
+            // High dynamics = bigger zoom swings
+            // (Will be applied in animation loop)
+
+            console.log('Visuals adapted:', {
+                tempo: musicProfile.tempo,
+                warmth: musicProfile.warmth,
+                particleCount: baseParticleCount,
+                baseHue: musicProfile.baseHue
+            });
         }
 
         // Draw connecting lines - HYPER-REACTIVE to audio
@@ -1047,6 +1211,53 @@
             manualZoom = Math.max(0.3, Math.min(3.0, manualZoom + zoomDelta));
         }, { passive: false });
 
+        // Onset burst particles
+        let onsetBurstParticles = [];
+
+        // Create particle burst on transient/hit
+        function createOnsetBurst(audioData) {
+            if (!audioData.onset) return;
+
+            // Create 5-15 particles from center
+            const burstCount = 5 + Math.floor(Math.random() * 10);
+            for (let i = 0; i < burstCount; i++) {
+                const angle = (Math.PI * 2 * i) / burstCount + Math.random() * 0.3;
+                const speed = 3 + Math.random() * 5;
+
+                onsetBurstParticles.push({
+                    x: canvas.width / 2,
+                    y: canvas.height / 2,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 1.0,
+                    hue: musicProfile.baseHue + (Math.random() - 0.5) * musicProfile.hueRange,
+                    size: 2 + Math.random() * 4
+                });
+            }
+        }
+
+        // Update onset burst particles
+        function updateOnsetBursts() {
+            for (let i = onsetBurstParticles.length - 1; i >= 0; i--) {
+                const p = onsetBurstParticles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.98;  // Friction
+                p.vy *= 0.98;
+                p.life -= 0.02;
+
+                if (p.life > 0) {
+                    const alpha = p.life * 0.8;
+                    ctx.fillStyle = `hsla(${p.hue}, 80%, 65%, ${alpha})`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    onsetBurstParticles.splice(i, 1);
+                }
+            }
+        }
+
         // Animation loop
         function animate() {
             requestAnimationFrame(animate);
@@ -1054,15 +1265,23 @@
             // Get audio data FIRST
             const audioData = getAudioData();
 
+            // Analyze music character (first 30 seconds)
+            analyzeMusicProfile(audioData);
+
+            // Create onset bursts on hits
+            createOnsetBurst(audioData);
+
             // Trail effect - HYPER-REACTIVE background fade
             // Faster fade on loud (more energy = clearer visuals), slower on quiet (more trails)
             const trailFade = 0.08 + audioData.avg * 0.25;  // 0.08 to 0.33
             ctx.fillStyle = `rgba(10, 15, 25, ${trailFade})`;
             ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            // Calculate zoom based on audio intensity - HYPER-REACTIVE with DRAMATIC range
-            // Quiet: zoom WAY out for infinite feel (0.5), Loud: zoom in dramatically (1.6)
-            const audioZoom = 0.5 + audioData.avg * 1.1;  // 0.5 to 1.6 (massive range!)
+            // Calculate zoom based on audio intensity - adaptive to dynamic range
+            // High dynamic range music = bigger swings
+            const zoomRange = analysisComplete ? (0.3 + musicProfile.dynamicRange * 0.2) : 1.1;
+            const zoomMin = analysisComplete ? (0.6 - zoomRange * 0.2) : 0.5;
+            const audioZoom = zoomMin + audioData.avg * zoomRange;
 
             // Decay click zoom pulse back to 1.0
             clickZoomPulse += (1.0 - clickZoomPulse) * 0.08;  // Smooth decay
@@ -1116,6 +1335,9 @@
                     }
                 }
             }
+
+            // Draw onset burst particles (inside zoom transform)
+            updateOnsetBursts();
 
             // Update and draw mouse trail - HYPER-REACTIVE to audio with SLOW decay
             for (let i = mouseTrail.length - 1; i >= 0; i--) {
