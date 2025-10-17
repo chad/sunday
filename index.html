@@ -164,7 +164,7 @@
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
 
-        // Mouse move handler - creates trails and spawns particles when dragging
+        // Mouse move handler - creates trails, spawns particles, and controls audio
         window.addEventListener('mousemove', (e) => {
             lastMouseX = mouseX;
             lastMouseY = mouseY;
@@ -172,25 +172,42 @@
             mouseY = e.clientY;
             mouseInfluence = 1;
 
-            // Create persistent trail points
-            if (isDragging || Math.random() < 0.15) {  // Always trail when dragging, occasionally when just moving
+            // Update audio filter based on mouse Y position (filter sweep)
+            if (filterNode && audioContext) {
+                // Y position controls filter frequency: top = bright (20kHz), bottom = dark (200Hz)
+                const filterFreq = 20000 - (mouseY / canvas.height) * 19800 + 200;
+                filterNode.frequency.setTargetAtTime(filterFreq, audioContext.currentTime, 0.05);
+
+                // X position controls subtle echo/delay: left = dry, right = wet
+                const delayMix = (mouseX / canvas.width) * 0.25;  // Max 25% wet
+                const feedback = (mouseX / canvas.width) * 0.35;   // Max 35% feedback
+
+                if (wetGain && feedbackGain) {
+                    wetGain.gain.setTargetAtTime(delayMix, audioContext.currentTime, 0.1);
+                    feedbackGain.gain.setTargetAtTime(feedback, audioContext.currentTime, 0.1);
+                }
+            }
+
+            // Create LONG-LASTING persistent trail points
+            if (isDragging || Math.random() < 0.25) {  // More frequent trails
                 mouseTrail.push({
                     x: mouseX,
                     y: mouseY,
-                    life: 1.0,  // Starts at full life
+                    life: 2.0,  // 2x longer life
                     hue: 180 + Math.random() * 40,
                     createdAt: Date.now()
                 });
             }
 
-            // When dragging, create new particles along the path
-            if (isDragging && Math.random() < 0.4) {
+            // When dragging, create PERMANENT particles along the path (no time limit!)
+            if (isDragging && Math.random() < 0.5) {  // More particles
                 const newParticle = new Particle();
                 newParticle.x = mouseX + (Math.random() - 0.5) * 20;
                 newParticle.baseX = newParticle.x;
                 newParticle.y = mouseY + (Math.random() - 0.5) * 20;
                 newParticle.baseY = newParticle.y;
                 newParticle.userCreated = true;
+                newParticle.permanent = true;  // Mark as permanent
                 newParticle.birthTime = Date.now();
                 userCreatedParticles.push(newParticle);
             }
@@ -266,9 +283,12 @@
             initParticles();
         });
 
-        // Audio setup
+        // Audio setup with effects chain
         let audioContext, analyser, source, dataArray;
         let audioSetupComplete = false;
+
+        // Audio effects nodes
+        let filterNode, delayNode, feedbackGain, wetGain, dryGain;
 
         function setupAudio() {
             try {
@@ -279,11 +299,48 @@
                 analyser.minDecibels = -90;
                 analyser.maxDecibels = -10;
 
+                // Create audio effects chain
+                filterNode = audioContext.createBiquadFilter();
+                filterNode.type = 'lowpass';
+                filterNode.frequency.value = 20000;  // Start wide open
+                filterNode.Q.value = 1;
+
+                // Create delay/echo effect (subtle)
+                delayNode = audioContext.createDelay(1.0);
+                delayNode.delayTime.value = 0.15;  // 150ms delay
+
+                feedbackGain = audioContext.createGain();
+                feedbackGain.gain.value = 0;  // Start with no feedback
+
+                wetGain = audioContext.createGain();
+                wetGain.gain.value = 0;  // Start dry
+
+                dryGain = audioContext.createGain();
+                dryGain.gain.value = 1.0;  // Full dry signal
+
                 // Only create source once
                 if (!audioSetupComplete) {
                     source = audioContext.createMediaElementSource(audio);
-                    source.connect(analyser);
-                    analyser.connect(audioContext.destination);
+
+                    // Connect audio chain:
+                    // source -> filter -> split to dry/wet
+                    // dry -> dryGain -> destination
+                    // wet -> delay -> feedback -> delay (loop)
+                    //     -> wetGain -> destination
+                    source.connect(filterNode);
+                    source.connect(analyser);  // Analyser gets unfiltered signal
+
+                    // Dry path
+                    filterNode.connect(dryGain);
+                    dryGain.connect(audioContext.destination);
+
+                    // Wet path (delay/echo)
+                    filterNode.connect(delayNode);
+                    delayNode.connect(feedbackGain);
+                    feedbackGain.connect(delayNode);  // Feedback loop
+                    delayNode.connect(wetGain);
+                    wetGain.connect(audioContext.destination);
+
                     audioSetupComplete = true;
                 }
 
@@ -762,17 +819,19 @@
                 particle.update(audioData, mouseX, mouseY);
                 particle.draw(audioData);
 
-                // Optional: fade out user-created particles after a while (30 seconds)
-                const age = Date.now() - particle.birthTime;
-                if (age > 30000) {
-                    userCreatedParticles.splice(i, 1);
+                // PERMANENT particles never fade - only remove non-permanent ones
+                if (!particle.permanent) {
+                    const age = Date.now() - particle.birthTime;
+                    if (age > 60000) {  // 60 seconds instead of 30
+                        userCreatedParticles.splice(i, 1);
+                    }
                 }
             }
 
-            // Update and draw mouse trail - HYPER-REACTIVE to audio
+            // Update and draw mouse trail - HYPER-REACTIVE to audio with SLOW decay
             for (let i = mouseTrail.length - 1; i >= 0; i--) {
                 const trail = mouseTrail[i];
-                trail.life -= 0.01;  // Decay over time
+                trail.life -= 0.003;  // MUCH slower decay (was 0.01)
 
                 if (trail.life > 0) {
                     // HYPER-REACTIVE sizing - pulse with audio
@@ -806,8 +865,37 @@
                 }
             }
 
-            // Restore canvas state
+            // Draw subtle audio effect indicators (outside zoom transform)
             ctx.restore();
+
+            // Visual feedback for filter sweep (subtle gradient at edges)
+            if (filterNode && audioContext) {
+                const filterNormalized = (filterNode.frequency.value - 200) / 19800;  // 0 to 1
+
+                // Top glow = high frequencies (bright)
+                const topGlow = ctx.createLinearGradient(0, 0, 0, 50);
+                topGlow.addColorStop(0, `rgba(100, 200, 255, ${filterNormalized * 0.15})`);
+                topGlow.addColorStop(1, 'rgba(100, 200, 255, 0)');
+                ctx.fillStyle = topGlow;
+                ctx.fillRect(0, 0, canvas.width, 50);
+
+                // Bottom glow = low frequencies (warm)
+                const bottomGlow = ctx.createLinearGradient(0, canvas.height - 50, 0, canvas.height);
+                bottomGlow.addColorStop(0, 'rgba(255, 100, 80, 0)');
+                bottomGlow.addColorStop(1, `rgba(255, 100, 80, ${(1 - filterNormalized) * 0.15})`);
+                ctx.fillStyle = bottomGlow;
+                ctx.fillRect(0, canvas.height - 50, canvas.width, 50);
+
+                // Right glow = echo/delay (ethereal cyan)
+                if (wetGain) {
+                    const delayAmount = wetGain.gain.value / 0.25;  // 0 to 1
+                    const rightGlow = ctx.createLinearGradient(canvas.width - 80, 0, canvas.width, 0);
+                    rightGlow.addColorStop(0, 'rgba(80, 255, 200, 0)');
+                    rightGlow.addColorStop(1, `rgba(80, 255, 200, ${delayAmount * 0.2})`);
+                    ctx.fillStyle = rightGlow;
+                    ctx.fillRect(canvas.width - 80, 0, 80, canvas.height);
+                }
+            }
 
             // Decay mouse influence
             mouseInfluence *= 0.95;
