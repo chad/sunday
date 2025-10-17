@@ -284,6 +284,7 @@ Build ID: ${buildId}
 - Onset detection for particle bursts
 - Dynamic range adaptation
 - Co-authorship through mouse interaction
+- Auto-pilot mode (activates after 15 seconds of inactivity)
 - Unique title treatment: ${selectedTreatment.name}
 
 ---

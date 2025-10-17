@@ -77,3 +77,4 @@ The final `index.html` should be a single self-contained file that:
 - References `sunday.mp3` in the same directory
 - Works when opened directly in any modern browser
 - Provides an immersive, emotional visual experience that matches the lush, sad quality of the music
+- from now on all features are for the build-version of this unless otherwise stated.

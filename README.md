@@ -78,6 +78,15 @@ Create your own visual composition:
 - **Right-click** → Remove particles (destructive void)
 - **Scroll wheel** → Manual zoom control
 
+### Auto-Pilot Mode
+When you stop interacting, the visualizer continues autonomously:
+
+- **Activates after 15 seconds** of idle time
+- **6 gesture types:** smooth movements, circular patterns, drag painting, clicks, zoom cycles, figure-eight motions
+- **Full audio effects** included (filter sweeps, echo/delay)
+- **Instantly disables** when you move the mouse or interact
+- Perfect for display/demo mode or ambient visual experiences
+
 ### Visual Effects
 
 - Dramatic click waves with multiple ring cascades

@@ -125,6 +125,16 @@ All builds include the full adaptive music analysis system:
 
 The visualizer analyzes the first 30 seconds and then smoothly adapts.
 
+## Auto-Pilot Mode
+
+All builds include an autonomous interaction system:
+
+- **Activates after 15 seconds** of user inactivity
+- **6 gesture types**: smooth movements, circular patterns, drag painting, dramatic clicks, zoom cycles, figure-eight motions
+- **Full audio effects**: filter sweeps, echo/delay during auto gestures
+- **Instant handoff**: automatically disables when user interacts
+- Perfect for gallery displays, demos, or ambient viewing
+
 ## Creative Philosophy
 
 The build system ensures variety:
