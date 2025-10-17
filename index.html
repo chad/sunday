@@ -545,6 +545,10 @@
             }
         }
 
+        // Zoom variables
+        let currentZoom = 1.0;
+        let targetZoom = 1.0;
+
         // Animation loop
         function animate() {
             requestAnimationFrame(animate);
@@ -555,6 +559,21 @@
 
             // Get audio data
             const audioData = getAudioData();
+
+            // Calculate zoom based on audio intensity
+            // Quiet: zoom out slightly (0.95), Loud: zoom in (1.15)
+            targetZoom = 0.95 + audioData.avg * 0.2;  // 0.95 to 1.15
+
+            // Smooth zoom transition
+            currentZoom += (targetZoom - currentZoom) * 0.1;
+
+            // Save canvas state
+            ctx.save();
+
+            // Apply zoom transform from center
+            ctx.translate(canvas.width / 2, canvas.height / 2);
+            ctx.scale(currentZoom, currentZoom);
+            ctx.translate(-canvas.width / 2, -canvas.height / 2);
 
             // Update progress bar
             updateProgress();
@@ -570,6 +589,9 @@
                 particle.update(audioData, mouseX, mouseY);
                 particle.draw(audioData);
             });
+
+            // Restore canvas state
+            ctx.restore();
 
             // Decay mouse influence
             mouseInfluence *= 0.95;
