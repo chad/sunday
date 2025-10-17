@@ -303,11 +303,6 @@ async function generatePreview() {
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
 
-    // Draw flavor indicator (subtle emoji or text)
-    ctx.font = '300 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-    ctx.fillStyle = `hsla(${baseHue}, ${saturation}%, 70%, 0.5)`;
-    ctx.fillText(`${flavor.emoji} ${flavor.name}`, width / 2, height / 2 - 30);
-
     // Draw play button
     const playButtonY = height / 2 + 60;
     const playSize = 50;
