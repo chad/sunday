@@ -108,23 +108,28 @@
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
-            color: rgba(100, 180, 200, 0.15);
             font-size: clamp(40px, 10vw, 120px);  /* Responsive sizing */
             font-weight: 100;
-            letter-spacing: clamp(15px, 3vw, 40px);  /* Responsive spacing */
             text-transform: lowercase;
             z-index: 1500;
             pointer-events: none;
-            opacity: 1;
-            transition: opacity 4s ease-out;
-            text-indent: clamp(15px, 3vw, 40px);
             font-family: 'Courier New', monospace;
-            text-shadow: 0 0 20px rgba(100, 180, 200, 0.1);
             white-space: nowrap;
+            display: flex;
+            gap: clamp(15px, 3vw, 40px);
+            opacity: 1;
+            transition: opacity 2s ease-out;
         }
 
         #sundayText.fadeOut {
             opacity: 0;
+        }
+
+        #sundayText span {
+            color: rgba(100, 180, 200, 0.15);
+            text-shadow: 0 0 20px rgba(100, 180, 200, 0.1);
+            opacity: 1;  /* Start visible for initial display */
+            transition: opacity 2.5s ease-in-out;
         }
 
         /* Interaction prompts */
@@ -176,7 +181,14 @@
     <div id="clickOverlay">
         <div id="clickMessage">click anywhere</div>
     </div>
-    <div id="sundayText">s u n d a y</div>
+    <div id="sundayText">
+        <span>s</span>
+        <span>u</span>
+        <span>n</span>
+        <span>d</span>
+        <span>a</span>
+        <span>y</span>
+    </div>
 
     <!-- Interaction instructions -->
     <div id="dragInstruction" class="instructions">
@@ -206,9 +218,14 @@
         const progressFill = document.getElementById('progressFill');
         const clickOverlay = document.getElementById('clickOverlay');
         const sundayText = document.getElementById('sundayText');
+        const sundayLetters = sundayText.querySelectorAll('span');
 
         // Get all instruction elements
         const instructions = document.querySelectorAll('.instructions');
+
+        // Sunday memory flashback system
+        let sundayMemoryTriggered = [];  // Track which flashbacks have occurred
+        let isFlashbackActive = false;   // Prevent overlapping flashbacks
 
         // Mouse tracking
         let mouseX = window.innerWidth / 2;
@@ -795,6 +812,34 @@
             }
         }
 
+        // Trigger spooky "sunday" memory flashback - letters fade in/out one at a time
+        async function triggerSundayMemory() {
+            if (isFlashbackActive) return;
+            isFlashbackActive = true;
+
+            // Make sunday text container visible but letters start at opacity 0
+            sundayText.style.opacity = '1';
+            sundayText.style.pointerEvents = 'none';
+
+            // Fade IN letters one at a time
+            for (let i = 0; i < sundayLetters.length; i++) {
+                sundayLetters[i].style.opacity = '1';
+                await new Promise(resolve => setTimeout(resolve, 200 + Math.random() * 300)); // 200-500ms between letters
+            }
+
+            // Hold for a moment (2-3 seconds)
+            await new Promise(resolve => setTimeout(resolve, 2000 + Math.random() * 1000));
+
+            // Fade OUT letters one at a time (random order for spookiness)
+            const fadeOutOrder = [0, 1, 2, 3, 4, 5].sort(() => Math.random() - 0.5);
+            for (let i = 0; i < fadeOutOrder.length; i++) {
+                sundayLetters[fadeOutOrder[i]].style.opacity = '0';
+                await new Promise(resolve => setTimeout(resolve, 150 + Math.random() * 250)); // 150-400ms between letters
+            }
+
+            isFlashbackActive = false;
+        }
+
         // Update progress bar
         function updateProgress() {
             if (audio.duration) {
@@ -809,6 +854,29 @@
                 } else {
                     progressBar.style.opacity = '';
                     progressBar.style.animation = '';
+                }
+            }
+        }
+
+        // Check for memory flashback triggers based on music progress
+        function checkSundayMemory() {
+            if (!audio.duration || isFlashbackActive) return;
+
+            const progress = audio.currentTime / audio.duration;
+
+            // Define 2-3 trigger points with some randomness (30%, 55%, 80% through song)
+            const triggers = [
+                { time: 0.28 + Math.random() * 0.04, id: 1 },  // ~30% ± 2%
+                { time: 0.53 + Math.random() * 0.04, id: 2 },  // ~55% ± 2%
+                { time: 0.78 + Math.random() * 0.04, id: 3 }   // ~80% ± 2%
+            ];
+
+            // Check if we've passed any trigger points
+            for (const trigger of triggers) {
+                if (progress >= trigger.time && !sundayMemoryTriggered.includes(trigger.id)) {
+                    sundayMemoryTriggered.push(trigger.id);
+                    triggerSundayMemory();
+                    break;  // Only trigger one at a time
                 }
             }
         }
@@ -863,6 +931,9 @@
 
             // Update progress bar
             updateProgress();
+
+            // Check for sunday memory flashbacks
+            checkSundayMemory();
 
             // Draw and update click waves
             updateClickWaves(audioData);
@@ -978,6 +1049,12 @@
             setTimeout(() => {
                 sundayText.classList.add('fadeOut');
                 instructions.forEach(inst => inst.classList.add('fadeOut'));
+
+                // After fade out, reset letters to hidden state for memory flashbacks
+                setTimeout(() => {
+                    sundayText.classList.remove('fadeOut');
+                    sundayLetters.forEach(letter => letter.style.opacity = '0');
+                }, 2000);
             }, 500);
 
             setupAudio();
