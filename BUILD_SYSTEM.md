@@ -81,10 +81,19 @@ Each build creates a self-contained directory:
 ```
 builds/
 └── your-title-a3f9b2c1/
-    ├── index.html      # The visualizer
+    ├── index.html      # The visualizer with social meta tags
     ├── your-music.mp3  # Your audio file (copied)
+    ├── preview.jpg     # Social media preview image (1200x630)
     └── README.md       # Build configuration details
 ```
+
+### Social Media Preview
+
+Each build automatically generates a `preview.jpg` optimized for social media:
+- **Dimensions:** 1200x630 pixels (perfect for Open Graph)
+- **Content:** Particle visualization, title text, and play button interface
+- **Style:** Matches the build's background color and aesthetic
+- **Platforms:** Optimized for Twitter, Facebook, LinkedIn, Discord, etc.
 
 ### Build ID
 
@@ -171,6 +180,7 @@ node build.js blue-note.mp3 "Midnight Blue"
 - Node.js (for running build script)
 - Python 3 (for local web server)
 - Modern web browser
+- canvas npm package (for preview image generation): `npm install canvas`
 
 ### Template Source
 The build system uses `index.html` as the template and performs intelligent replacements:
@@ -184,11 +194,13 @@ The build system uses `index.html` as the template and performs intelligent repl
 ### File Operations
 1. Validates MP3 file exists
 2. Reads template HTML
-3. Applies randomized modifications
-4. Creates output directory
-5. Writes modified HTML
-6. Copies MP3 file
-7. Generates README
+3. Applies randomized modifications (title, colors, timing, etc.)
+4. Updates social media meta tags (Open Graph, Twitter Cards)
+5. Creates output directory
+6. Writes modified HTML
+7. Copies MP3 file
+8. Generates social media preview image (preview.jpg)
+9. Generates README with build details
 
 ## Troubleshooting
 

@@ -35,6 +35,7 @@ node build.js <mp3-file> <title> [output-dir]
 - 5 **background color** variations
 - 4 **trail styles** (long, short, heavy, none)
 - 5 **memory flashback timing** patterns
+- **Social media preview** image auto-generated
 
 **Examples:**
 ```bash
@@ -42,6 +43,11 @@ node build.js ambient.mp3 "Dream State"
 node build.js edm-banger.mp3 "PULSE"
 node build.js jazz.mp3 "Blue Note"
 ```
+
+Each build includes:
+- Optimized Open Graph & Twitter Card meta tags
+- Auto-generated preview image (1200x630) with title and play button
+- Ready to share on social media platforms
 
 See [BUILD_SYSTEM.md](BUILD_SYSTEM.md) for complete documentation.
 

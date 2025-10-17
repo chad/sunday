@@ -10,6 +10,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { execSync } = require('child_process');
 
 // Parse command line arguments
 const args = process.argv.slice(2);
@@ -229,6 +230,15 @@ template = template.replace(
     `const triggers = [\n                ${flashbackTimesCode}\n            ];`
 );
 
+// Update meta tags for social media
+template = template.replace(/<meta name="title" content=".*?">/, `<meta name="title" content="${modifications.title}">`);
+template = template.replace(/<meta name="description" content=".*?">/, `<meta name="description" content="Interactive audio visualizer with adaptive music analysis. Click to play and experience ${modifications.title}.">`);
+template = template.replace(/<meta property="og:title" content=".*?">/, `<meta property="og:title" content="${modifications.title}">`);
+template = template.replace(/<meta property="og:description" content=".*?">/, `<meta property="og:description" content="Interactive audio visualizer with adaptive music analysis. Click to play and experience ${modifications.title}.">`);
+template = template.replace(/<meta property="og:audio" content=".*?">/, `<meta property="og:audio" content="${modifications.mp3File}">`);
+template = template.replace(/<meta property="twitter:title" content=".*?">/, `<meta property="twitter:title" content="${modifications.title}">`);
+template = template.replace(/<meta property="twitter:description" content=".*?">/, `<meta property="twitter:description" content="Interactive audio visualizer with adaptive music analysis. Click to play and experience ${modifications.title}.">`);
+
 // Add build ID comment at top
 template = template.replace(
     '<!DOCTYPE html>',
@@ -246,6 +256,20 @@ fs.writeFileSync(outputHTML, template, 'utf8');
 // Copy MP3 file
 const outputMP3 = path.join(buildDir, path.basename(mp3File));
 fs.copyFileSync(mp3File, outputMP3);
+
+// Generate preview image (requires canvas package)
+console.log('📸 Generating preview image...');
+try {
+    const previewPath = path.join(buildDir, 'preview.jpg');
+    const generatePreviewScript = path.join(__dirname, 'generate-preview.js');
+
+    execSync(`node "${generatePreviewScript}" "${title}" "${previewPath}" "${selectedBgColor}"`, {
+        stdio: 'inherit'
+    });
+} catch (error) {
+    console.log('⚠️  Preview generation skipped (install canvas package: npm install canvas)');
+    console.log('   Social media embeds will work but without custom preview image');
+}
 
 // Create README for this build
 const readme = `# ${title} - Audio Visualizer
@@ -296,10 +320,14 @@ fs.writeFileSync(path.join(buildDir, 'README.md'), readme, 'utf8');
 console.log(`\n✅ Build complete!`);
 console.log(`📂 Output: ${buildDir}`);
 console.log(`\nFiles created:`);
-console.log(`  - index.html`);
+console.log(`  - index.html (with social media meta tags)`);
 console.log(`  - ${path.basename(mp3File)}`);
+console.log(`  - preview.jpg (social media preview image)`);
 console.log(`  - README.md`);
 console.log(`\n🚀 To run:`);
 console.log(`   cd ${buildDir}`);
 console.log(`   python3 -m http.server 8000`);
-console.log(`   Open: http://localhost:8000\n`);
+console.log(`   Open: http://localhost:8000`);
+console.log(`\n📱 Social media ready:`);
+console.log(`   Share your deployed URL on Twitter, Facebook, etc.`);
+console.log(`   Preview image shows title with play button interface\n`);

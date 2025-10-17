@@ -1,0 +1,26 @@
+{
+  "name": "lush-audio-visualizer",
+  "version": "1.0.0",
+  "description": "Adaptive, interactive audio visualizer with build system for generating unique visualizations with social media embeds",
+  "main": "index.html",
+  "scripts": {
+    "build": "node build.js",
+    "serve": "python3 -m http.server 8000"
+  },
+  "keywords": [
+    "audio",
+    "visualizer",
+    "music",
+    "canvas",
+    "web-audio-api",
+    "particles",
+    "adaptive",
+    "interactive",
+    "social-media"
+  ],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "canvas": "^3.2.0"
+  }
+}
