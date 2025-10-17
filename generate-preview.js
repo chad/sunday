@@ -21,8 +21,9 @@ async function loadMusicMetadata() {
 // Parse arguments
 const args = process.argv.slice(2);
 if (args.length < 4) {
-    console.error('Usage: node generate-preview.js <title> <audio-path> <output-path> <bg-color>');
-    console.error('Example: node generate-preview.js "Sunday" sunday.mp3 preview.jpg "rgb(10, 15, 25)"');
+    console.error('Usage: node generate-preview.js <title> <audio-path> <output-path> <bg-color> [flavor]');
+    console.error('Example: node generate-preview.js "Sunday" sunday.mp3 preview.jpg "rgb(10, 15, 25)" sad');
+    console.error('Flavors: intense, hot, cold, sad, dreamy (or auto for automatic detection)');
     process.exit(1);
 }
 
@@ -30,6 +31,7 @@ const title = args[0];
 const audioPath = args[1];
 const outputPath = args[2];
 const bgColor = args[3];
+const manualFlavor = args[4] ? args[4].toLowerCase() : 'auto';
 
 // Canvas dimensions (1200x630 is optimal for Open Graph)
 const width = 1200;
@@ -145,8 +147,41 @@ async function generatePreview() {
     console.log(`   Duration: ${duration.toFixed(1)}s`);
     console.log(`   Bitrate: ${(bitrate/1000).toFixed(0)}kbps`);
 
-    // Analyze emotional flavor
-    const { flavor, seed, bpm } = await analyzeFlavor(audioPath, duration, bitrate, metadata);
+    // Determine flavor (manual override or auto-detect)
+    let flavor, seed, bpm;
+    if (manualFlavor !== 'auto') {
+        // Manual flavor specified
+        const flavorMap = {
+            'intense': FLAVORS.INTENSE,
+            'hot': FLAVORS.HOT,
+            'cold': FLAVORS.COLD,
+            'sad': FLAVORS.SAD,
+            'dreamy': FLAVORS.DREAMY
+        };
+
+        flavor = flavorMap[manualFlavor];
+        if (!flavor) {
+            console.error(`❌ Invalid flavor: ${manualFlavor}`);
+            console.error('   Valid flavors: intense, hot, cold, sad, dreamy');
+            process.exit(1);
+        }
+
+        // Still need seed for randomization
+        const audioBuffer = fs.readFileSync(audioPath);
+        seed = 0;
+        for (let i = 0; i < Math.min(audioBuffer.length, 10000); i += 100) {
+            seed += audioBuffer[i];
+        }
+        bpm = 0; // Not relevant for manual
+
+        console.log(`   Manual flavor: ${flavor.emoji} ${flavor.name.toUpperCase()} - ${flavor.description}`);
+    } else {
+        // Auto-detect flavor
+        const analysis = await analyzeFlavor(audioPath, duration, bitrate, metadata);
+        flavor = analysis.flavor;
+        seed = analysis.seed;
+        bpm = analysis.bpm;
+    }
 
     // Seeded random function
     let randomSeed = seed;

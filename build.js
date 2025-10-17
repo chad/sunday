@@ -15,14 +15,16 @@ const { execSync } = require('child_process');
 // Parse command line arguments
 const args = process.argv.slice(2);
 if (args.length < 2) {
-    console.error('Usage: node build.js <mp3-file> <title> [output-dir]');
-    console.error('Example: node build.js mytrack.mp3 "Midnight Dreams" ./builds');
+    console.error('Usage: node build.js <mp3-file> <title> [output-dir] [flavor]');
+    console.error('Example: node build.js mytrack.mp3 "Midnight Dreams" ./builds sad');
+    console.error('Flavors: intense, hot, cold, sad, dreamy (or auto for automatic detection)');
     process.exit(1);
 }
 
 const mp3File = args[0];
 const title = args[1];
 const outputDir = args[2] || './builds';
+const flavor = args[3] || 'auto';
 const buildId = crypto.randomBytes(4).toString('hex');
 
 // Validate MP3 file exists
@@ -165,6 +167,7 @@ console.log(`✨ Title treatment: ${selectedTreatment.name} - ${selectedTreatmen
 console.log(`🎨 Background color: ${selectedBgColor}`);
 console.log(`⏱️  Memory flashbacks: ${selectedFlashbackTimes.length} times at ${selectedFlashbackTimes.map(t => Math.round(t*100) + '%').join(', ')}`);
 console.log(`🌟 Trail style: ${selectedTrailStyle}`);
+console.log(`🎭 Flavor: ${flavor === 'auto' ? 'auto-detect' : flavor}`);
 
 // Read template
 const templatePath = path.join(__dirname, 'index.html');
@@ -263,7 +266,7 @@ try {
     const previewPath = path.join(buildDir, 'preview.jpg');
     const generatePreviewScript = path.join(__dirname, 'generate-preview.js');
 
-    execSync(`node "${generatePreviewScript}" "${title}" "${outputMP3}" "${previewPath}" "${selectedBgColor}"`, {
+    execSync(`node "${generatePreviewScript}" "${title}" "${outputMP3}" "${previewPath}" "${selectedBgColor}" "${flavor}"`, {
         stdio: 'inherit'
     });
 } catch (error) {
