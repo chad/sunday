@@ -166,15 +166,15 @@
             mouseInfluence = 1;
         });
 
-        // Click handler
+        // Click handler - slower, more rippling waves
         canvas.addEventListener('click', (e) => {
             clickWaves.push({
                 x: e.clientX,
                 y: e.clientY,
                 radius: 0,
-                maxRadius: 300 + Math.random() * 200,
+                maxRadius: 400 + Math.random() * 300,
                 alpha: 1,
-                speed: 3 + Math.random() * 2
+                speed: 1.2 + Math.random() * 0.8  // Much slower: 1.2-2.0 vs 3-5
             });
         });
 
@@ -278,12 +278,13 @@
                 const audioInfluence = bandIntensity * 300;
 
                 // Graceful sine-wave floating with EXTREME audio response (both X and Y)
+                // Using different phase offsets to prevent directional bias
                 this.x = this.baseX + Math.sin(this.phase) * (15 + audioInfluence * 0.5);
-                this.y = this.baseY + Math.cos(this.phase * 0.7) * (15 + audioInfluence);
+                this.y = this.baseY + Math.sin(this.phase * 0.83 + Math.PI / 3) * (15 + audioInfluence);
 
-                // Audio-influenced drift for base position - reduced to prevent bunching
-                this.baseX += this.vx + (audioData.avg - 0.5) * 0.3;
-                this.baseY += this.vy + (audioData.avg - 0.5) * 0.3;
+                // Audio-influenced drift for base position - NO vertical bias
+                this.baseX += this.vx;
+                this.baseY += this.vy;
 
                 // Gentle bounce at canvas edges with pull back to center
                 if (this.baseX < 50 || this.baseX > canvas.width - 50) {
@@ -436,35 +437,38 @@
             for (let i = clickWaves.length - 1; i >= 0; i--) {
                 const wave = clickWaves[i];
 
-                // Update wave
-                wave.radius += wave.speed * (1 + audioData.avg * 3);
-                wave.alpha -= 0.01;
+                // Update wave - slower expansion with less audio influence
+                wave.radius += wave.speed * (1 + audioData.avg * 0.5);
+                wave.alpha -= 0.006;  // Slower fade (was 0.01)
 
                 // Draw wave
                 if (wave.alpha > 0) {
-                    ctx.strokeStyle = `hsla(180, 70%, 70%, ${wave.alpha * 0.6})`;
-                    ctx.lineWidth = 3 + audioData.avg * 5;
+                    // Softer, more ethereal appearance
+                    ctx.strokeStyle = `hsla(180, 60%, 65%, ${wave.alpha * 0.4})`;
+                    ctx.lineWidth = 2 + audioData.avg * 2;
                     ctx.beginPath();
                     ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                     ctx.stroke();
 
-                    // Inner glow
-                    ctx.strokeStyle = `hsla(200, 80%, 80%, ${wave.alpha * 0.3})`;
-                    ctx.lineWidth = 8;
+                    // Softer inner glow
+                    ctx.strokeStyle = `hsla(200, 70%, 75%, ${wave.alpha * 0.2})`;
+                    ctx.lineWidth = 6;
                     ctx.beginPath();
                     ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
                     ctx.stroke();
 
-                    // Push particles away from wave
+                    // ATTRACT particles toward the wave (rippling effect)
                     particles.forEach(particle => {
-                        const dx = particle.x - wave.x;
-                        const dy = particle.baseY - wave.y;
+                        const dx = wave.x - particle.baseX;  // Reversed direction
+                        const dy = wave.y - particle.baseY;  // Reversed direction
                         const dist = Math.sqrt(dx * dx + dy * dy);
 
-                        if (Math.abs(dist - wave.radius) < 50) {
-                            const force = (50 - Math.abs(dist - wave.radius)) / 50;
-                            particle.vx += (dx / dist) * force * 2 * (1 + audioData.avg);
-                            particle.vy += (dy / dist) * force * 2 * (1 + audioData.avg);
+                        // Wider, gentler attraction band
+                        if (Math.abs(dist - wave.radius) < 80) {
+                            const force = (80 - Math.abs(dist - wave.radius)) / 80;
+                            // Gentle pull toward the wave ring
+                            particle.vx += (dx / dist) * force * 0.4 * (0.5 + audioData.avg * 0.5);
+                            particle.vy += (dy / dist) * force * 0.4 * (0.5 + audioData.avg * 0.5);
                         }
                     });
                 }
