@@ -77,18 +77,28 @@
 
         // Audio setup
         let audioContext, analyser, source, dataArray;
+        let audioSetupComplete = false;
 
         function setupAudio() {
-            audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            analyser = audioContext.createAnalyser();
-            analyser.fftSize = 256;
-            analyser.smoothingTimeConstant = 0.8;
+            try {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                analyser.smoothingTimeConstant = 0.8;
 
-            source = audioContext.createMediaElementSource(audio);
-            source.connect(analyser);
-            analyser.connect(audioContext.destination);
+                // Only create source once
+                if (!audioSetupComplete) {
+                    source = audioContext.createMediaElementSource(audio);
+                    source.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                    audioSetupComplete = true;
+                }
 
-            dataArray = new Uint8Array(analyser.frequencyBinCount);
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+            } catch (error) {
+                console.error('Audio setup error:', error);
+                alert('Audio setup failed. Please run this page from a local web server.\n\nRun: python3 -m http.server 8000\nThen open: http://localhost:8000');
+            }
         }
 
         // Particle class
