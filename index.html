@@ -151,22 +151,100 @@
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
         let mouseInfluence = 0;
+        let lastMouseX = mouseX;
+        let lastMouseY = mouseY;
+        let isDragging = false;
 
-        // Click effects
+        // Interactive effects
         let clickWaves = [];
+        let mouseTrail = [];  // Persistent trail of mouse movement
+        let userCreatedParticles = [];  // Particles created by dragging
 
         // Setup canvas size
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
 
-        // Mouse move handler
+        // Mouse move handler - creates trails and spawns particles when dragging
         window.addEventListener('mousemove', (e) => {
+            lastMouseX = mouseX;
+            lastMouseY = mouseY;
             mouseX = e.clientX;
             mouseY = e.clientY;
             mouseInfluence = 1;
+
+            // Create persistent trail points
+            if (isDragging || Math.random() < 0.15) {  // Always trail when dragging, occasionally when just moving
+                mouseTrail.push({
+                    x: mouseX,
+                    y: mouseY,
+                    life: 1.0,  // Starts at full life
+                    hue: 180 + Math.random() * 40,
+                    createdAt: Date.now()
+                });
+            }
+
+            // When dragging, create new particles along the path
+            if (isDragging && Math.random() < 0.4) {
+                const newParticle = new Particle();
+                newParticle.x = mouseX + (Math.random() - 0.5) * 20;
+                newParticle.baseX = newParticle.x;
+                newParticle.y = mouseY + (Math.random() - 0.5) * 20;
+                newParticle.baseY = newParticle.y;
+                newParticle.userCreated = true;
+                newParticle.birthTime = Date.now();
+                userCreatedParticles.push(newParticle);
+            }
         });
 
-        // Click handler - very slow rippling waves
+        // Mouse down - start dragging
+        canvas.addEventListener('mousedown', (e) => {
+            if (e.button === 0) {  // Left click
+                isDragging = true;
+            }
+        });
+
+        // Mouse up - stop dragging, create ripple wave
+        canvas.addEventListener('mouseup', (e) => {
+            if (e.button === 0) {
+                isDragging = false;
+            }
+        });
+
+        // Click handler - Right click removes nearby particles (destructive)
+        canvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+
+            // Remove particles within radius
+            const removeRadius = 150;
+            particles = particles.filter(p => {
+                const dx = p.baseX - e.clientX;
+                const dy = p.baseY - e.clientY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                return dist > removeRadius;
+            });
+
+            // Also remove user-created particles
+            userCreatedParticles = userCreatedParticles.filter(p => {
+                const dx = p.baseX - e.clientX;
+                const dy = p.baseY - e.clientY;
+                const dist = Math.sqrt(dx * dx + dy * dy);
+                return dist > removeRadius;
+            });
+
+            // Create a visual "void" wave
+            clickWaves.push({
+                x: e.clientX,
+                y: e.clientY,
+                radius: 0,
+                maxRadius: 200,
+                alpha: 1,
+                speed: 2,
+                age: 0,
+                isVoid: true  // Mark as destructive wave
+            });
+        });
+
+        // Left click - create additive ripple wave
         canvas.addEventListener('click', (e) => {
             clickWaves.push({
                 x: e.clientX,
@@ -174,8 +252,9 @@
                 radius: 0,
                 maxRadius: 500 + Math.random() * 300,
                 alpha: 1,
-                speed: 0.6 + Math.random() * 0.4,  // Even slower: 0.6-1.0
-                age: 0  // Track wave age for ebb effect
+                speed: 0.6 + Math.random() * 0.4,
+                age: 0,
+                isVoid: false
             });
         });
 
@@ -472,19 +551,36 @@
 
                 // Draw wave
                 if (wave.alpha > 0) {
-                    // Softer, more ethereal appearance
-                    ctx.strokeStyle = `hsla(180, 60%, 65%, ${wave.alpha * 0.4})`;
-                    ctx.lineWidth = 2 + audioData.avg * 2;
-                    ctx.beginPath();
-                    ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
-                    ctx.stroke();
+                    // Different visual style for void waves (destructive) vs additive waves
+                    if (wave.isVoid) {
+                        // Void wave: darker, reddish, ominous
+                        ctx.strokeStyle = `hsla(0, 60%, 40%, ${wave.alpha * 0.5})`;
+                        ctx.lineWidth = 3 + audioData.avg * 2;
+                        ctx.beginPath();
+                        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                        ctx.stroke();
 
-                    // Softer inner glow
-                    ctx.strokeStyle = `hsla(200, 70%, 75%, ${wave.alpha * 0.2})`;
-                    ctx.lineWidth = 6;
-                    ctx.beginPath();
-                    ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
-                    ctx.stroke();
+                        // Dark inner glow
+                        ctx.strokeStyle = `hsla(340, 70%, 35%, ${wave.alpha * 0.3})`;
+                        ctx.lineWidth = 7;
+                        ctx.beginPath();
+                        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+                    } else {
+                        // Additive wave: softer, more ethereal cyan/blue
+                        ctx.strokeStyle = `hsla(180, 60%, 65%, ${wave.alpha * 0.4})`;
+                        ctx.lineWidth = 2 + audioData.avg * 2;
+                        ctx.beginPath();
+                        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+
+                        // Softer inner glow
+                        ctx.strokeStyle = `hsla(200, 70%, 75%, ${wave.alpha * 0.2})`;
+                        ctx.lineWidth = 6;
+                        ctx.beginPath();
+                        ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
 
                     // REPEL then ebb back effect
                     particles.forEach(particle => {
@@ -602,6 +698,48 @@
                 particle.update(audioData, mouseX, mouseY);
                 particle.draw(audioData);
             });
+
+            // Update and draw user-created particles (they also react to audio)
+            for (let i = userCreatedParticles.length - 1; i >= 0; i--) {
+                const particle = userCreatedParticles[i];
+                particle.update(audioData, mouseX, mouseY);
+                particle.draw(audioData);
+
+                // Optional: fade out user-created particles after a while (30 seconds)
+                const age = Date.now() - particle.birthTime;
+                if (age > 30000) {
+                    userCreatedParticles.splice(i, 1);
+                }
+            }
+
+            // Update and draw mouse trail
+            for (let i = mouseTrail.length - 1; i >= 0; i--) {
+                const trail = mouseTrail[i];
+                trail.life -= 0.01;  // Decay over time
+
+                if (trail.life > 0) {
+                    // Draw trail point with fading glow
+                    const gradient = ctx.createRadialGradient(
+                        trail.x, trail.y, 0,
+                        trail.x, trail.y, 8 * trail.life
+                    );
+                    gradient.addColorStop(0, `hsla(${trail.hue}, 70%, 60%, ${trail.life * 0.5})`);
+                    gradient.addColorStop(1, `hsla(${trail.hue}, 70%, 60%, 0)`);
+
+                    ctx.fillStyle = gradient;
+                    ctx.beginPath();
+                    ctx.arc(trail.x, trail.y, 8 * trail.life, 0, Math.PI * 2);
+                    ctx.fill();
+
+                    // Draw small core
+                    ctx.fillStyle = `hsla(${trail.hue}, 80%, 70%, ${trail.life * 0.7})`;
+                    ctx.beginPath();
+                    ctx.arc(trail.x, trail.y, 2 * trail.life, 0, Math.PI * 2);
+                    ctx.fill();
+                } else {
+                    mouseTrail.splice(i, 1);
+                }
+            }
 
             // Restore canvas state
             ctx.restore();
